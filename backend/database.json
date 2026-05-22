@@ -1,0 +1,28 @@
+{
+  "config": {
+    "host": "localhost",
+    "user": "root",
+    "password": "",
+    "database": "desa_wisata_db",
+    "port": 3306
+  },
+  "wisata": [
+    {
+      "id": "2",
+      "name": "Desa Wisata Pujon Kidul",
+      "location": "Malang, Jawa Timur",
+      "rating": 4.7,
+      "reviewCount": 96,
+      "pricePerPerson": 20000,
+      "imageUrl": "https://picsum.photos/id/15/400/300",
+      "description": "Pengalaman alam autentik dan budaya lokal.",
+      "categories": ["Alam", "Edukasi"],
+      "facilities": ["Parkir", "Toilet", "Mushola", "Kuliner"],
+      "isActive": true,
+      "openingHours": "07.00-18.00",
+      "contact": "081345678901"
+    }
+  ],
+  "bookings": [],
+  "messages": []
+}
