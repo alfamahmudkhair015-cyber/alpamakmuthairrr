@@ -19,6 +19,7 @@ class _ManageDesaScreenState extends State<ManageDesaScreen> {
   final _imageUrlController = TextEditingController();
   final _fasilitasController = TextEditingController();
   final List<String> _fasilitas = [];
+
   final List<Map<String, dynamic>> _desaList = [
     {
       'id': 'desa-1',
@@ -35,8 +36,16 @@ class _ManageDesaScreenState extends State<ManageDesaScreen> {
       'rating': 4.5,
     },
   ];
+
   bool _isEditing = false;
   String? _editingId;
+
+  final _bgDeep = const Color(0xFF021E1C);
+  final _card = const Color(0xFF0B3B35);
+  final _cardBorder = const Color(0x2E5ED39A);
+  final _textDim = const Color(0xFF8FA7A0);
+  final _textMuted = const Color(0xFFC6D2CE);
+  final _gold = const Color(0xFFFFC857);
 
   @override
   void dispose() {
@@ -71,8 +80,10 @@ class _ManageDesaScreenState extends State<ManageDesaScreen> {
     _deskripsiController.text = data['deskripsi'] ?? '';
     _jamBukaController.text = data['jam_buka'] ?? '';
     _imageUrlController.text = data['imageUrl'] ?? '';
-    _fasilitas.clear();
-    _fasilitas.addAll(List<String>.from(data['fasilitas'] ?? []));
+    _fasilitas
+      ..clear()
+      ..addAll(List<String>.from(data['fasilitas'] ?? []));
+
     _isEditing = true;
     _editingId = data['id'] as String?;
     setState(() {});
@@ -83,13 +94,13 @@ class _ManageDesaScreenState extends State<ManageDesaScreen> {
 
     final desaData = {
       'id': _editingId ?? DateTime.now().millisecondsSinceEpoch.toString(),
-      'nama': _namaController.text,
-      'lokasi': _lokasiController.text,
-      'harga': _hargaController.text,
-      'deskripsi': _deskripsiController.text,
-      'jam_buka': _jamBukaController.text,
-      'imageUrl': _imageUrlController.text.isNotEmpty
-          ? _imageUrlController.text
+      'nama': _namaController.text.trim(),
+      'lokasi': _lokasiController.text.trim(),
+      'harga': _hargaController.text.trim(),
+      'deskripsi': _deskripsiController.text.trim(),
+      'jam_buka': _jamBukaController.text.trim(),
+      'imageUrl': _imageUrlController.text.trim().isNotEmpty
+          ? _imageUrlController.text.trim()
           : 'https://picsum.photos/400/300',
       'fasilitas': List<String>.from(_fasilitas),
       'rating': 4.5,
@@ -109,7 +120,9 @@ class _ManageDesaScreenState extends State<ManageDesaScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          _isEditing ? 'Desa wisata berhasil diupdate' : 'Desa wisata berhasil ditambahkan',
+          _isEditing
+              ? 'Berhasil memperbarui desa wisata'
+              : 'Berhasil menambahkan desa wisata',
         ),
       ),
     );
@@ -121,27 +134,58 @@ class _ManageDesaScreenState extends State<ManageDesaScreen> {
     setState(() {
       _desaList.removeWhere((desa) => desa['id'] == id);
     });
+
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Desa wisata berhasil dihapus')),
+      const SnackBar(content: Text('Berhasil menghapus desa wisata')),
     );
   }
 
   void _addFasilitas() {
-    if (_fasilitasController.text.isNotEmpty) {
-      setState(() {
-        _fasilitas.add(_fasilitasController.text);
-        _fasilitasController.clear();
-      });
-    }
+    if (_fasilitasController.text.trim().isEmpty) return;
+
+    setState(() {
+      _fasilitas.add(_fasilitasController.text.trim());
+      _fasilitasController.clear();
+    });
+  }
+
+  InputDecoration _darkInputDecoration(
+      {required String label, String? prefix}) {
+    return InputDecoration(
+      labelText: label,
+      prefixText: prefix,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: _cardBorder, width: 1),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: _cardBorder, width: 1),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(
+            color: AppColors.primary.withValues(alpha: 0.85), width: 1.5),
+      ),
+      filled: true,
+      fillColor: _card.withValues(alpha: 0.25),
+      labelStyle: GoogleFonts.poppins(color: _textMuted),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: _bgDeep,
       appBar: AppBar(
-        title: Text('Manage Desa Wisata', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.transparent,
+        title: Text(
+          'Kelola Desa Wisata',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: _bgDeep.withValues(alpha: 0.0),
+        foregroundColor: Colors.white,
+        elevation: 0,
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -149,113 +193,242 @@ class _ManageDesaScreenState extends State<ManageDesaScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: _card,
               borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _cardBorder, width: 1),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 18,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
             child: Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Tambah atau Edit Desa Wisata', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
+                  Text(
+                    'Kelola Desa Wisata',
+                    style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   TextFormField(
                     controller: _namaController,
-                    decoration: const InputDecoration(labelText: 'Nama Desa Wisata', border: OutlineInputBorder()),
-                    validator: (value) => value?.isEmpty == true ? 'Nama desa wajib diisi' : null,
+                    decoration: _darkInputDecoration(
+                      label: 'Nama Desa Wisata',
+                    ),
+                    style: GoogleFonts.poppins(color: Colors.white),
+                    validator: (value) =>
+                        value?.isEmpty == true ? 'Nama desa wajib diisi' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _lokasiController,
-                    decoration: const InputDecoration(labelText: 'Lokasi', border: OutlineInputBorder()),
-                    validator: (value) => value?.isEmpty == true ? 'Lokasi wajib diisi' : null,
+                    decoration: _darkInputDecoration(label: 'Lokasi'),
+                    style: GoogleFonts.poppins(color: Colors.white),
+                    validator: (value) =>
+                        value?.isEmpty == true ? 'Lokasi wajib diisi' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _hargaController,
-                    decoration: const InputDecoration(labelText: 'Harga Tiket', border: OutlineInputBorder(), prefixText: 'Rp '),
+                    decoration: _darkInputDecoration(
+                      label: 'Harga Tiket',
+                      prefix: 'Rp ',
+                    ),
                     keyboardType: TextInputType.number,
-                    validator: (value) => value?.isEmpty == true ? 'Harga wajib diisi' : null,
+                    style: GoogleFonts.poppins(color: Colors.white),
+                    validator: (value) =>
+                        value?.isEmpty == true ? 'Harga wajib diisi' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _deskripsiController,
-                    decoration: const InputDecoration(labelText: 'Deskripsi', border: OutlineInputBorder()),
+                    decoration: _darkInputDecoration(label: 'Deskripsi'),
                     maxLines: 3,
+                    style: GoogleFonts.poppins(color: Colors.white),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _jamBukaController,
-                    decoration: const InputDecoration(labelText: 'Jam Buka', border: OutlineInputBorder()),
+                    decoration: _darkInputDecoration(label: 'Jam Buka'),
+                    style: GoogleFonts.poppins(color: Colors.white),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _imageUrlController,
-                    decoration: const InputDecoration(labelText: 'Image URL', border: OutlineInputBorder()),
+                    decoration: _darkInputDecoration(label: 'Image URL'),
+                    style: GoogleFonts.poppins(color: Colors.white),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _fasilitasController,
                     decoration: InputDecoration(
                       labelText: 'Fasilitas',
-                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: _card.withValues(alpha: 0.25),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: _cardBorder, width: 1),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: _cardBorder, width: 1),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                            color: AppColors.primary.withValues(alpha: 0.85),
+                            width: 1.5),
+                      ),
+                      labelStyle: GoogleFonts.poppins(color: _textMuted),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 14),
                       suffixIcon: IconButton(
-                        icon: const Icon(Icons.add),
+                        icon: const Icon(Icons.add_rounded),
+                        color: AppColors.primary,
                         onPressed: _addFasilitas,
                       ),
                     ),
+                    style: GoogleFonts.poppins(color: Colors.white),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
-                    children: _fasilitas.map((item) => Chip(label: Text(item))).toList(),
+                    children: _fasilitas
+                        .map(
+                          (item) => Chip(
+                            label: Text(
+                              item,
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            backgroundColor:
+                                AppColors.primary.withValues(alpha: 0.15),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              side: BorderSide(
+                                color:
+                                    AppColors.primary.withValues(alpha: 0.35),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
                   ),
                   const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _saveDesa,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(double.infinity, 48),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _saveDesa,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        _isEditing ? 'Perbarui Desa' : 'Tambah Desa',
+                        style: GoogleFonts.poppins(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                    child: Text(_isEditing ? 'Update Desa' : 'Tambah Desa', style: GoogleFonts.poppins()),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          Text('Daftar Desa Wisata', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 20),
+          Text(
+            'Daftar Desa Wisata',
+            style: GoogleFonts.poppins(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
           const SizedBox(height: 12),
           ..._desaList.map((desa) {
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _card,
                 borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _cardBorder, width: 1),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(desa['nama'] ?? '', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(
+                    desa['nama'] ?? '',
+                    style: GoogleFonts.poppins(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
                   const SizedBox(height: 6),
-                  Text(desa['lokasi'] ?? '', style: GoogleFonts.poppins(color: AppColors.grey)),
-                  const SizedBox(height: 8),
+                  Text(
+                    desa['lokasi'] ?? '',
+                    style: GoogleFonts.poppins(
+                      color: _textDim,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: Text('Rp ${desa['harga']}', style: GoogleFonts.poppins(fontWeight: FontWeight.w600))),
-                      Text('⭐ ${desa['rating']}', style: GoogleFonts.poppins(color: AppColors.primary)),
+                      Expanded(
+                        child: Text(
+                          'Rp ${desa['harga']}',
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '⭐ ${desa['rating']}',
+                        style: GoogleFonts.poppins(
+                          color: _gold,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      TextButton(onPressed: () => _editDesa(desa), child: const Text('Edit')),
+                      TextButton.icon(
+                        onPressed: () => _editDesa(desa),
+                        icon: const Icon(Icons.edit_rounded),
+                        label: const Text('Edit'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      TextButton(
+                      TextButton.icon(
                         onPressed: () => _deleteDesa(desa['id'] as String),
-                        child: Text('Hapus', style: TextStyle(color: AppColors.error)),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: Text(
+                          'Hapus',
+                          style: TextStyle(color: AppColors.error),
+                        ),
                       ),
                     ],
                   ),

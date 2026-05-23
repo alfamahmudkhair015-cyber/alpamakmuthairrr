@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:desa_wisata/utils/colors.dart';
+
+import 'manage_booking_screen.dart';
 import 'manage_desa_screen.dart';
 import 'manage_tiket_screen.dart';
-import 'manage_booking_screen.dart';
 import 'laporan_screen.dart';
 
 class AdminHomeScreen extends StatefulWidget {
@@ -16,12 +17,12 @@ class AdminHomeScreen extends StatefulWidget {
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   int _selectedIndex = 0;
 
-  final List<Widget> _screens = [
-    const AdminDashboard(),
-    const ManageDesaScreen(),
-    const ManageTiketScreen(),
-    const ManageBookingScreen(),
-    const LaporanScreen(),
+  final List<Widget> _screens = const [
+    AdminDashboard(),
+    ManageDesaScreen(),
+    ManageTiketScreen(),
+    ManageBookingScreen(),
+    LaporanScreen(),
   ];
 
   final List<String> _titles = [
@@ -32,58 +33,85 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     'Laporan',
   ];
 
+  final _bgDeep = const Color(0xFF021E1C);
+  final _bgMid = const Color(0xFF03312C);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: _bgDeep,
       appBar: AppBar(
         title: Text(
           _titles[_selectedIndex],
           style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: AppColors.primary,
+        backgroundColor: _bgDeep.withValues(alpha: 0.0),
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout_rounded),
             onPressed: () {
               // TODO: Implement logout
             },
           ),
         ],
       ),
-      body: _screens[_selectedIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.grey,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard),
-            label: 'Dashboard',
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF03312C),
+              Color(0xFF021E1C),
+              Color(0xFF011412),
+            ],
+            stops: [0.0, 0.55, 1.0],
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.location_city),
-            label: 'Desa',
+        ),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: KeyedSubtree(
+            key: ValueKey(_selectedIndex),
+            child: _screens[_selectedIndex],
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.confirmation_number),
-            label: 'Tiket',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.book_online),
-            label: 'Booking',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bar_chart),
-            label: 'Laporan',
-          ),
-        ],
+        ),
+      ),
+      bottomNavigationBar: Theme(
+        data: Theme.of(context).copyWith(
+          canvasColor: const Color(0xFF021E1C),
+        ),
+        child: BottomNavigationBar(
+          backgroundColor: const Color(0xFF021E1C),
+          type: BottomNavigationBarType.fixed,
+          currentIndex: _selectedIndex,
+          onTap: (index) => setState(() => _selectedIndex = index),
+          selectedItemColor: AppColors.primary,
+          unselectedItemColor: const Color(0xFF6D8A84),
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.dashboard_rounded),
+              label: 'Dashboard',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.location_city_rounded),
+              label: 'Desa',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.confirmation_number_rounded),
+              label: 'Tiket',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.book_online_rounded),
+              label: 'Booking',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bar_chart_rounded),
+              label: 'Laporan',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -92,43 +120,54 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 class AdminDashboard extends StatelessWidget {
   const AdminDashboard({super.key});
 
+  static const _card = Color(0xFF0B3B35);
+  static const _cardBorder = Color(0x2E5ED39A);
+  static const _textMuted = Color(0xFFC6D2CE);
+  static const _textDim = Color(0xFF8FA7A0);
+  static const _emerald = Color(0xFF5ED39A);
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Welcome back, Admin!',
+            'Halo Admin!',
             style: GoogleFonts.poppins(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
-            'Here\'s what\'s happening with your villages today.',
-            style: GoogleFonts.poppins(color: AppColors.grey),
+            'Ringkasan aktivitas desa wisata kamu hari ini.',
+            style: GoogleFonts.poppins(
+              color: _textDim,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           // Stats Cards
           Row(
             children: [
               Expanded(
                 child: _buildStatCard(
-                  'Total Bookings',
+                  'Total Booking',
                   '3',
-                  Icons.bookmark,
+                  Icons.bookmark_rounded,
                   AppColors.primary,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _buildStatCard(
-                  'Pending',
+                  'Menunggu',
                   '1',
-                  Icons.pending_actions,
+                  Icons.pending_actions_rounded,
                   AppColors.secondary,
                 ),
               ),
@@ -139,33 +178,34 @@ class AdminDashboard extends StatelessWidget {
             children: [
               Expanded(
                 child: _buildStatCard(
-                  'Total Villages',
+                  'Total Desa',
                   '5',
-                  Icons.location_city,
-                  Colors.blue,
+                  Icons.location_city_rounded,
+                  const Color(0xFF4DA3FF),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _buildStatCard(
-                  'Total Revenue',
+                  'Pendapatan',
                   'Rp 350.000',
-                  Icons.attach_money,
-                  Colors.green,
+                  Icons.attach_money_rounded,
+                  const Color(0xFF33D17A),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           // Recent Bookings
           Text(
-            'Recent Bookings',
+            'Booking Terbaru',
             style: GoogleFonts.poppins(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           _buildRecentBookings(),
         ],
       ),
@@ -199,23 +239,35 @@ class AdminDashboard extends StatelessWidget {
         final booking = dummyBookings[index];
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 8),
+          margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            color: _card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _cardBorder, width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 18,
+                offset: const Offset(0, 10),
+              ),
+            ],
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.primaryLight.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: AppColors.primaryLight.withValues(alpha: 0.25),
+                      width: 1),
                 ),
-                child: const Icon(
-                  Icons.receipt,
+                child: Icon(
+                  Icons.receipt_rounded,
                   color: AppColors.primary,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: 12),
@@ -226,14 +278,16 @@ class AdminDashboard extends StatelessWidget {
                     Text(
                       booking['desaNama'] as String,
                       style: GoogleFonts.poppins(
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
                       ),
                     ),
                     Text(
-                      '${booking['jumlahTiket']} tickets',
+                      '${booking['jumlahTiket']} tiket',
                       style: GoogleFonts.poppins(
                         fontSize: 12,
-                        color: AppColors.grey,
+                        color: _textDim,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -241,18 +295,20 @@ class AdminDashboard extends StatelessWidget {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
+                  horizontal: 10,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
                   color: _getStatusColor(booking['status'] as String),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   _getStatusText(booking['status'] as String),
                   style: GoogleFonts.poppins(
                     fontSize: 10,
                     color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.2,
                   ),
                 ),
               ),
@@ -272,10 +328,15 @@ class AdminDashboard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _card,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _cardBorder, width: 1),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 12),
+          ),
         ],
       ),
       child: Column(
@@ -284,8 +345,10 @@ class AdminDashboard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border:
+                  Border.all(color: color.withValues(alpha: 0.28), width: 1),
             ),
             child: Icon(icon, color: color, size: 20),
           ),
@@ -294,12 +357,18 @@ class AdminDashboard extends StatelessWidget {
             value,
             style: GoogleFonts.poppins(
               fontSize: 24,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
             ),
           ),
+          const SizedBox(height: 6),
           Text(
             title,
-            style: GoogleFonts.poppins(fontSize: 12, color: AppColors.grey),
+            style: GoogleFonts.poppins(
+              fontSize: 12,
+              color: _textDim,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -322,13 +391,13 @@ class AdminDashboard extends StatelessWidget {
   String _getStatusText(String status) {
     switch (status) {
       case 'paid':
-        return 'PAID';
+        return 'LUNAS';
       case 'confirmed':
-        return 'CONFIRMED';
+        return 'DIKONFIRMASI';
       case 'cancelled':
-        return 'CANCELLED';
+        return 'DIBATALKAN';
       default:
-        return 'PENDING';
+        return 'MENUNGGU';
     }
   }
 }
