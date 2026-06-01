@@ -9,7 +9,7 @@ import 'payment_methods_screen.dart';
 import 'notifications_screen.dart';
 import 'help_center_screen.dart';
 
-// ─── WARNA ARUNIKA (sama dengan user_home_screen) ─────────────
+// ─── WARNA ARUNIKA ────────────────────────────────────────────
 const _bgDeep = Color(0xFF021E1C);
 const _bgMid = Color(0xFF03312C);
 const _bgLight = Color(0xFF06463E);
@@ -18,7 +18,6 @@ const _cardBorder = Color(0x2E5ED39A);
 const _emerald = Color(0xFF5ED39A);
 const _emeraldBright = Color(0xFF7EF2B1);
 const _gold = Color(0xFFFFC857);
-const _goldDeep = Color(0xFFE6A817);
 const _textPrimary = Color(0xFFFFFFFF);
 const _textMuted = Color(0xFFC6D2CE);
 const _textDim = Color(0xFF8FA7A0);
@@ -100,14 +99,16 @@ class ProfileScreen extends StatelessWidget {
                       Navigator.push(context, _route(const HelpCenterScreen())),
                 ),
               ]),
-              const SizedBox(height: 20),
-              _buildLogoutButton(context, authService),
               const SizedBox(height: 16),
+              _buildLogoutButton(context, authService),
+              const SizedBox(height: 12),
               Center(
-                child: Text('Version 1.0.0',
-                    style: GoogleFonts.poppins(fontSize: 11, color: _textDim)),
+                child: Text(
+                  'Version 1.0.0',
+                  style: GoogleFonts.poppins(fontSize: 10, color: _textDim),
+                ),
               ),
-              const SizedBox(height: 110),
+              const SizedBox(height: 100),
             ],
           ),
         ),
@@ -124,26 +125,28 @@ class ProfileScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 80,
-              height: 80,
+              width: 72,
+              height: 72,
               decoration: BoxDecoration(
                 color: _bgLight,
                 shape: BoxShape.circle,
                 border: Border.all(color: _cardBorder, width: 1),
               ),
               child:
-                  const Icon(Icons.person_outline, size: 40, color: _textDim),
+                  const Icon(Icons.person_outline, size: 36, color: _textDim),
             ),
-            const SizedBox(height: 20),
-            Text('Masuk untuk melanjutkan',
-                style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: _textMuted)),
-            const SizedBox(height: 8),
-            Text('Akses profil dan riwayat perjalananmu',
-                style: GoogleFonts.poppins(fontSize: 12, color: _textDim)),
-            const SizedBox(height: 28),
+            const SizedBox(height: 16),
+            Text(
+              'Masuk untuk melanjutkan',
+              style: GoogleFonts.poppins(
+                  fontSize: 15, fontWeight: FontWeight.w600, color: _textMuted),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Akses profil dan riwayat perjalananmu',
+              style: GoogleFonts.poppins(fontSize: 11, color: _textDim),
+            ),
+            const SizedBox(height: 24),
             GestureDetector(
               onTap: () => Navigator.pushAndRemoveUntil(
                   context,
@@ -151,23 +154,25 @@ class ProfileScreen extends StatelessWidget {
                   (r) => false),
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
+                    const EdgeInsets.symmetric(horizontal: 32, vertical: 13),
                 decoration: BoxDecoration(
                   gradient:
                       const LinearGradient(colors: [_emerald, _emeraldBright]),
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                        color: _emerald.withValues(alpha: 0.35),
-                        blurRadius: 16,
-                        offset: const Offset(0, 8))
+                        color: _emerald.withValues(alpha: 0.30),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6))
                   ],
                 ),
-                child: Text('Sign In',
-                    style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: _bgDeep)),
+                child: Text(
+                  'Sign In',
+                  style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _bgDeep),
+                ),
               ),
             ),
           ],
@@ -187,61 +192,68 @@ class ProfileScreen extends StatelessWidget {
           stops: [0.0, 0.6, 1.0],
         ),
         borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(32),
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
         ),
         border: Border(
           bottom: BorderSide(color: _cardBorder, width: 1),
         ),
       ),
-      padding: const EdgeInsets.fromLTRB(24, 56, 24, 28),
+      // ── Responsif: top padding pakai SafeArea + 12, horizontal 18
+      padding: const EdgeInsets.fromLTRB(18, 44, 18, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Profil Saya',
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Profil Saya',
                       style: GoogleFonts.poppins(
-                          fontSize: 26,
+                          fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: _textPrimary)),
-                  Text('Lihat detail akun dan pengaturan kamu ✦',
-                      style:
-                          GoogleFonts.poppins(fontSize: 12, color: _textDim)),
-                ],
+                          color: _textPrimary),
+                    ),
+                    Text(
+                      'Lihat detail akun dan pengaturan kamu ✦',
+                      style: GoogleFonts.poppins(fontSize: 11, color: _textDim),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 12),
               Container(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: _emerald.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _cardBorder, width: 1),
                 ),
                 child: const Icon(Icons.settings_outlined,
-                    color: _emerald, size: 20),
+                    color: _emerald, size: 18),
               ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
           // ── PROFILE CARD ──────────────────────────────────
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: _card.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(color: _cardBorder, width: 1),
             ),
             child: Row(
               children: [
-                // Avatar ring (gold-emerald gradient)
+                // Avatar — diperkecil dari 72 → 64
                 Container(
-                  width: 72,
-                  height: 72,
+                  width: 64,
+                  height: 64,
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: SweepGradient(
@@ -256,44 +268,58 @@ class ProfileScreen extends StatelessWidget {
                       border: Border.all(color: _bgDeep, width: 2),
                     ),
                     child: const Icon(Icons.person_rounded,
-                        color: _emerald, size: 28),
+                        color: _emerald, size: 24),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(user?.name ?? '-',
-                          style: GoogleFonts.poppins(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: _textPrimary)),
+                      Text(
+                        user?.name ?? '-',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: _textPrimary),
+                      ),
                       const SizedBox(height: 2),
-                      Text(user?.email ?? '-',
-                          style: GoogleFonts.poppins(
-                              fontSize: 11, color: _textDim)),
-                      const SizedBox(height: 12),
+                      Text(
+                        user?.email ?? '-',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            GoogleFonts.poppins(fontSize: 10, color: _textDim),
+                      ),
+                      const SizedBox(height: 10),
                       // Wallet badge
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 9),
+                            horizontal: 10, vertical: 7),
                         decoration: BoxDecoration(
                           color: _emerald.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: _cardBorder, width: 1),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(Icons.account_balance_wallet_outlined,
-                                color: _emerald, size: 16),
-                            const SizedBox(width: 8),
-                            Text('Saldo: Rp1.250.000',
+                                color: _emerald, size: 14),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Saldo: Rp1.250.000',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.poppins(
-                                    fontSize: 12,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: _emerald)),
+                                    color: _emerald),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -311,13 +337,13 @@ class ProfileScreen extends StatelessWidget {
   // ─── STATS ROW ────────────────────────────────────────────
   Widget _buildStatsRow() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
       child: Row(
         children: [
           _buildStatCard(Icons.map_outlined, '12', 'Destinasi', _gold),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           _buildStatCard(Icons.bookmark_outline, '8', 'Tersimpan', _emerald),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           _buildStatCard(Icons.star_rounded, '4.9', 'Rating', _gold),
         ],
       ),
@@ -327,23 +353,27 @@ class ProfileScreen extends StatelessWidget {
   Widget _buildStatCard(IconData icon, String val, String label, Color color) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: _card,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: _cardBorder, width: 1),
         ),
         child: Column(
           children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(height: 6),
-            Text(val,
-                style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: _textPrimary)),
-            Text(label,
-                style: GoogleFonts.poppins(fontSize: 10, color: _textDim)),
+            Icon(icon, size: 18, color: color),
+            const SizedBox(height: 5),
+            Text(
+              val,
+              style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: _textPrimary),
+            ),
+            Text(
+              label,
+              style: GoogleFonts.poppins(fontSize: 9, color: _textDim),
+            ),
           ],
         ),
       ),
@@ -353,24 +383,26 @@ class ProfileScreen extends StatelessWidget {
   // ─── SECTION LABEL ────────────────────────────────────────
   Widget _buildSectionLabel(String label) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-      child: Text(label.toUpperCase(),
-          style: GoogleFonts.poppins(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: _textDim,
-              letterSpacing: 1.2)),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+      child: Text(
+        label.toUpperCase(),
+        style: GoogleFonts.poppins(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: _textDim,
+            letterSpacing: 1.2),
+      ),
     );
   }
 
   // ─── MENU SECTION ─────────────────────────────────────────
   Widget _buildMenuSection(List<_MenuItem> items) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 18),
       child: Column(
         children: items
             .map((item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: _buildMenuTile(item),
                 ))
             .toList(),
@@ -382,46 +414,51 @@ class ProfileScreen extends StatelessWidget {
     return GestureDetector(
       onTap: item.onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
           color: _card,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: _cardBorder, width: 1),
           boxShadow: [
             BoxShadow(
-                color: _bgDeep.withValues(alpha: 0.25),
-                blurRadius: 12,
-                offset: const Offset(0, 6))
+                color: _bgDeep.withValues(alpha: 0.20),
+                blurRadius: 10,
+                offset: const Offset(0, 4))
           ],
         ),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: item.color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(item.icon, color: item.color, size: 20),
+              child: Icon(item.icon, color: item.color, size: 18),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.label,
-                      style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: _textPrimary)),
-                  Text(item.subtitle,
-                      style:
-                          GoogleFonts.poppins(fontSize: 11, color: _textDim)),
+                  Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _textPrimary),
+                  ),
+                  Text(
+                    item.subtitle,
+                    style: GoogleFonts.poppins(fontSize: 10, color: _textDim),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: _textDim, size: 20),
+            const Icon(Icons.chevron_right_rounded, color: _textDim, size: 18),
           ],
         ),
       ),
@@ -431,7 +468,7 @@ class ProfileScreen extends StatelessWidget {
   // ─── LOGOUT BUTTON ────────────────────────────────────────
   Widget _buildLogoutButton(BuildContext context, AuthService authService) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 18),
       child: GestureDetector(
         onTap: () async {
           await authService.logout();
@@ -445,22 +482,22 @@ class ProfileScreen extends StatelessWidget {
         },
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
             color: _error.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: _error.withValues(alpha: 0.30), width: 1),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.logout_rounded, color: _error, size: 20),
+              const Icon(Icons.logout_rounded, color: _error, size: 18),
               const SizedBox(width: 8),
-              Text('Log Out',
-                  style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: _error)),
+              Text(
+                'Log Out',
+                style: GoogleFonts.poppins(
+                    fontSize: 13, fontWeight: FontWeight.w700, color: _error),
+              ),
             ],
           ),
         ),

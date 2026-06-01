@@ -126,22 +126,36 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
       child: Container(
         height: 50,
         decoration: BoxDecoration(
-          color: _card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _cb, width: 1),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0E4E38), Color(0xFF0C3B33)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _emerald.withValues(alpha: 0.65), width: 1),
         ),
         child: Row(children: [
-          const SizedBox(width: 14),
-          const Icon(Icons.search_rounded, color: _td, size: 20),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFF22A662),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.search_rounded,
+                color: Color(0xFFE9F7EE), size: 20),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: TextField(
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v),
-              style: GoogleFonts.poppins(fontSize: 13, color: _tp),
+              style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
               decoration: InputDecoration(
                 hintText: 'Cari pertanyaan...',
-                hintStyle: GoogleFonts.poppins(fontSize: 13, color: _td),
+                hintStyle: GoogleFonts.poppins(
+                    fontSize: 13, color: const Color(0xFF97D8B2)),
                 border: InputBorder.none,
                 isDense: true,
               ),

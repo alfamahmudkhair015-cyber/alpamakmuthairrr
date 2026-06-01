@@ -2,12 +2,56 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'platform_info.dart';
+import '../services/platform_info.dart';
 
 class ApiService {
-  static String get baseUrl => 'http://${getApiHost()}:3000/api';
-  // Ganti localhost dengan IP komputer kalau pakai device/emulator
-  // Contoh: 'http://192.168.1.100:3000/api'
+  static String get baseUrl => 'http://${getApiHost()}:3001/api';
+
+  static Map<String, dynamic> _decodeResponse(http.Response response) {
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return {
+        'success': false,
+        'message': 'Unexpected response format from server',
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Unable to decode server response: ${e.toString()}',
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>> _postJson(
+    Uri uri,
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final response = await http
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      final decoded = _decodeResponse(response);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return decoded;
+      }
+
+      return {
+        'success': false,
+        'message': decoded['message'] ?? 'Server error ${response.statusCode}',
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Network error: ${e.toString()}',
+      };
+    }
+  }
 
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
@@ -16,10 +60,15 @@ class ApiService {
 
   static Future<Map<String, String>> getHeaders() async {
     final token = await getToken();
-    return {
+    final headers = <String, String>{
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer $token',
     };
+
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+
+    return headers;
   }
 
   // Auth APIs
@@ -29,16 +78,38 @@ class ApiService {
     String phone = '',
     required String password,
   }) async {
-    final response = await http.post(
+    return _postJson(
       Uri.parse('$baseUrl/auth/register'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
+      {
         'name': name,
         'email': email,
         'phone': phone,
         'password': password,
-      }),
+      },
     );
+  }
+
+  static Future<Map<String, dynamic>> registerAdmin({
+    required String name,
+    required String email,
+    String phone = '',
+    required String password,
+    required String secret,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/auth/admin/register'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'name': name,
+            'email': email,
+            'phone': phone,
+            'password': password,
+            'secret': secret,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
@@ -46,38 +117,63 @@ class ApiService {
     required String email,
     required String password,
   }) async {
-    final response = await http.post(
+    return _postJson(
       Uri.parse('$baseUrl/auth/login'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
+      {
         'email': email,
         'password': password,
-      }),
+      },
     );
+  }
+
+  static Future<Map<String, dynamic>> loginWithSocial({
+    required String provider,
+    required String idToken,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/auth/social/$provider'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'idToken': idToken}),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   static Future<Map<String, dynamic>> getMe() async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/auth/me'),
-      headers: await getHeaders(),
-    );
+    final response = await http
+        .get(
+          Uri.parse('$baseUrl/auth/me'),
+          headers: await getHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   // Desa Wisata APIs
   static Future<Map<String, dynamic>> getAllDesa() async {
-    final response = await http.get(Uri.parse('$baseUrl/desa'));
+    final response = await http
+        .get(Uri.parse('$baseUrl/desa'))
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   static Future<Map<String, dynamic>> getDesaById(String id) async {
-    final response = await http.get(Uri.parse('$baseUrl/desa/$id'));
+    final response = await http
+        .get(Uri.parse('$baseUrl/desa/$id'))
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   static Future<Map<String, dynamic>> searchDesa(String keyword) async {
-    final response = await http.get(Uri.parse('$baseUrl/desa/search/$keyword'));
+    final response = await http
+        .get(Uri.parse('$baseUrl/desa/search/$keyword'))
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
@@ -90,26 +186,33 @@ class ApiService {
     required int totalHarga,
     String? catatan,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/bookings'),
-      headers: await getHeaders(),
-      body: jsonEncode({
-        'desa_id': desaId,
-        'tanggal_kunjungan': tanggalKunjungan.toIso8601String().split('T')[0],
-        'jumlah_tiket': jumlahTiket,
-        'paket': paket,
-        'total_harga': totalHarga,
-        'catatan': catatan ?? '',
-      }),
-    );
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/bookings'),
+          headers: await getHeaders(),
+          body: jsonEncode({
+            'desa_id': desaId,
+            'tanggal_kunjungan':
+                tanggalKunjungan.toIso8601String().split('T')[0],
+            'jumlah_tiket': jumlahTiket,
+            'paket': paket,
+            'total_harga': totalHarga,
+            'catatan': catatan ?? '',
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   static Future<Map<String, dynamic>> getMyBookings() async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/bookings/my'),
-      headers: await getHeaders(),
-    );
+    final response = await http
+        .get(
+          Uri.parse('$baseUrl/bookings/my'),
+          headers: await getHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
@@ -117,28 +220,37 @@ class ApiService {
     String bookingId,
     String paymentMethod,
   ) async {
-    final response = await http.put(
-      Uri.parse('$baseUrl/bookings/$bookingId/payment'),
-      headers: await getHeaders(),
-      body: jsonEncode({
-        'payment_method': paymentMethod,
-        'payment_status': 'paid',
-      }),
-    );
+    final response = await http
+        .put(
+          Uri.parse('$baseUrl/bookings/$bookingId/payment'),
+          headers: await getHeaders(),
+          body: jsonEncode({
+            'payment_method': paymentMethod,
+            'payment_status': 'paid',
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   static Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
-    final response = await http.put(
-      Uri.parse('$baseUrl/bookings/$bookingId/cancel'),
-      headers: await getHeaders(),
-    );
+    final response = await http
+        .put(
+          Uri.parse('$baseUrl/bookings/$bookingId/cancel'),
+          headers: await getHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   // Review APIs
   static Future<Map<String, dynamic>> getReviews(String desaId) async {
-    final response = await http.get(Uri.parse('$baseUrl/reviews/desa/$desaId'));
+    final response = await http
+        .get(Uri.parse('$baseUrl/reviews/desa/$desaId'))
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
@@ -147,58 +259,76 @@ class ApiService {
     required int rating,
     required String comment,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/reviews'),
-      headers: await getHeaders(),
-      body: jsonEncode({
-        'desa_id': desaId,
-        'rating': rating,
-        'comment': comment,
-      }),
-    );
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/reviews'),
+          headers: await getHeaders(),
+          body: jsonEncode({
+            'desa_id': desaId,
+            'rating': rating,
+            'comment': comment,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   // Wishlist APIs
   static Future<Map<String, dynamic>> getWishlist() async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/wishlist'),
-      headers: await getHeaders(),
-    );
+    final response = await http
+        .get(
+          Uri.parse('$baseUrl/wishlist'),
+          headers: await getHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   static Future<Map<String, dynamic>> addToWishlist(String desaId) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/wishlist'),
-      headers: await getHeaders(),
-      body: jsonEncode({'desa_id': desaId}),
-    );
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/wishlist'),
+          headers: await getHeaders(),
+          body: jsonEncode({'desa_id': desaId}),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   static Future<Map<String, dynamic>> removeFromWishlist(String desaId) async {
-    final response = await http.delete(
-      Uri.parse('$baseUrl/wishlist/$desaId'),
-      headers: await getHeaders(),
-    );
+    final response = await http
+        .delete(
+          Uri.parse('$baseUrl/wishlist/$desaId'),
+          headers: await getHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   // Admin APIs
   static Future<Map<String, dynamic>> getAdminStats() async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/admin/stats'),
-      headers: await getHeaders(),
-    );
+    final response = await http
+        .get(
+          Uri.parse('$baseUrl/admin/stats'),
+          headers: await getHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
   static Future<Map<String, dynamic>> getAllBookingsAdmin() async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/admin/bookings'),
-      headers: await getHeaders(),
-    );
+    final response = await http
+        .get(
+          Uri.parse('$baseUrl/admin/bookings'),
+          headers: await getHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 
@@ -206,11 +336,14 @@ class ApiService {
     String bookingId,
     String status,
   ) async {
-    final response = await http.put(
-      Uri.parse('$baseUrl/admin/bookings/$bookingId/status'),
-      headers: await getHeaders(),
-      body: jsonEncode({'status': status}),
-    );
+    final response = await http
+        .put(
+          Uri.parse('$baseUrl/admin/bookings/$bookingId/status'),
+          headers: await getHeaders(),
+          body: jsonEncode({'status': status}),
+        )
+        .timeout(const Duration(seconds: 10));
+
     return jsonDecode(response.body);
   }
 }

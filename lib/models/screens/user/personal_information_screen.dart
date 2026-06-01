@@ -15,7 +15,6 @@ const _emeraldB = Color(0xFF7EF2B1);
 const _gold = Color(0xFFFFC857);
 const _tp = Color(0xFFFFFFFF);
 const _td = Color(0xFF8FA7A0);
-const _tm = Color(0xFFC6D2CE);
 
 class PersonalInformationScreen extends StatefulWidget {
   const PersonalInformationScreen({super.key});
@@ -32,7 +31,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   bool _editingEmail = false;
   bool _editingPhone = false;
   bool _obscurePw = true;
-  bool _initialized = false;
+  String? _lastUserId;
 
   @override
   void initState() {
@@ -45,11 +44,12 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_initialized) {
-      final user = Provider.of<AuthService>(context).currentUser;
-      if (user != null) {
-        _setUserFields(user);
-      }
+    final user = Provider.of<AuthService>(context).currentUser;
+    final userId = user?.id;
+    if (userId == null) return;
+    if (_lastUserId != userId && user != null) {
+      _setUserFields(user);
+      _lastUserId = userId;
     }
   }
 
@@ -57,7 +57,9 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     _nameCtrl.text = user.name;
     _emailCtrl.text = user.email;
     _phoneCtrl.text = user.phone;
-    _initialized = true;
+    _editingName = false;
+    _editingEmail = false;
+    _editingPhone = false;
   }
 
   @override
@@ -106,78 +108,69 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
               );
             }
 
-            if (!_initialized) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && authService.currentUser != null) {
-                  setState(() {
-                    _setUserFields(authService.currentUser!);
-                  });
-                }
-              });
-            }
-
             return Column(
               children: [
                 buildTopBar(context, 'Informasi Pribadi'),
                 Expanded(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 20),
-                      _buildAvatar(),
-                      buildSectionLabel('Data Diri'),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
-                          children: [
-                            _buildEditableField(
-                              label: 'Nama Lengkap',
-                              controller: _nameCtrl,
-                              editing: _editingName,
-                              icon: Icons.person_outline_rounded,
-                              onEdit: () =>
-                                  setState(() => _editingName = !_editingName),
-                            ),
-                            const SizedBox(height: 10),
-                            _buildEditableField(
-                              label: 'Email',
-                              controller: _emailCtrl,
-                              editing: _editingEmail,
-                              icon: Icons.mail_outline_rounded,
-                              onEdit: () => setState(
-                                  () => _editingEmail = !_editingEmail),
-                            ),
-                            const SizedBox(height: 10),
-                            _buildEditableField(
-                              label: 'No. Telepon',
-                              controller: _phoneCtrl,
-                              editing: _editingPhone,
-                              icon: Icons.phone_outlined,
-                              keyboardType: TextInputType.phone,
-                              onEdit: () => setState(
-                                  () => _editingPhone = !_editingPhone),
-                            ),
-                          ],
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 20),
+                        _buildAvatar(),
+                        buildSectionLabel('Data Diri'),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            children: [
+                              _buildEditableField(
+                                label: 'Nama Lengkap',
+                                controller: _nameCtrl,
+                                editing: _editingName,
+                                icon: Icons.person_outline_rounded,
+                                onEdit: () => setState(
+                                    () => _editingName = !_editingName),
+                              ),
+                              const SizedBox(height: 10),
+                              _buildEditableField(
+                                label: 'Email',
+                                controller: _emailCtrl,
+                                editing: _editingEmail,
+                                icon: Icons.mail_outline_rounded,
+                                onEdit: () => setState(
+                                    () => _editingEmail = !_editingEmail),
+                              ),
+                              const SizedBox(height: 10),
+                              _buildEditableField(
+                                label: 'No. Telepon',
+                                controller: _phoneCtrl,
+                                editing: _editingPhone,
+                                icon: Icons.phone_outlined,
+                                keyboardType: TextInputType.phone,
+                                onEdit: () => setState(
+                                    () => _editingPhone = !_editingPhone),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      buildSectionLabel('Keamanan'),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: _buildPasswordField(),
-                      ),
-                      const SizedBox(height: 24),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: _buildSaveButton(),
-                      ),
-                      const SizedBox(height: 40),
-                    ],
+                        buildSectionLabel('Keamanan'),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: _buildPasswordField(),
+                        ),
+                        const SizedBox(height: 24),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: _buildSaveButton(),
+                        ),
+                        const SizedBox(height: 40),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+          }),
         ),
       ),
     );
@@ -399,8 +392,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
               style: GoogleFonts.poppins(color: _bgDeep)),
           backgroundColor: _emerald,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
     }

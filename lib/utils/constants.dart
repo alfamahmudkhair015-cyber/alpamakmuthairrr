@@ -1,7 +1,6 @@
 // API Configuration
-const String apiBaseUrl = 'http://localhost:3000/api';
-// For real device or emulator, change to your machine IP:
-// const String apiBaseUrl = 'http://192.168.1.100:3000/api';
+const String apiBaseUrl = 'http://192.168.160.230:3001/api';
+// Use the computer LAN IP so Android physical device can reach the Node.js backend.
 
 // App Information
 const String appName = 'DesaGo';

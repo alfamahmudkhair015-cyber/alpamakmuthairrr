@@ -1,4 +1,4 @@
-﻿import 'dart:ui';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,10 +16,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   late PageController _pageController;
   late AnimationController _fadeController;
   late AnimationController _scaleController;
-  late AnimationController _shimmerController;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
-  late Animation<double> _shimmerAnimation;
 
   int _currentPage = 0;
   bool _isAnimating = false;
@@ -31,7 +29,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       'subtitle':
           'Temukan pesona tersembunyi pulau-pulau eksotis dan surga bahari yang menakjubkan di seluruh penjuru Indonesia.',
       'image': 'assets/images/Gili/Gili Trawangan 3.jpg',
-      'accent': Color(0xFF00BFA5),
+      'accent': AppColors.primary,
     },
     {
       'tag': 'Booking Mudah',
@@ -39,7 +37,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       'subtitle':
           'Reservasi instan, pembayaran aman, dan konfirmasi real-time untuk setiap petualangan yang kamu rencanakan.',
       'image': 'assets/images/Pantai/Pantai Tanjung Aan.jpg',
-      'accent': Color(0xFF00BFA5),
+      'accent': AppColors.primary,
     },
     {
       'tag': 'Kenangan Abadi',
@@ -47,13 +45,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       'subtitle':
           'Ukir kenangan indah bersama orang-orang tercinta di destinasi wisata terbaik yang tersebar di seluruh nusantara.',
       'image': 'assets/images/Pantai/Pantai Mawun.jpg',
-      'accent': Color(0xFF00BFA5),
+      'accent': AppColors.primary,
     },
   ];
 
   @override
   void initState() {
     super.initState();
+
     _pageController = PageController();
 
     _fadeController = AnimationController(
@@ -64,10 +63,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       vsync: this,
       duration: const Duration(milliseconds: 700),
     );
-    _shimmerController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat();
 
     _fadeAnimation = CurvedAnimation(
       parent: _fadeController,
@@ -75,10 +70,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
     _scaleAnimation = Tween<double>(begin: 0.92, end: 1.0).animate(
       CurvedAnimation(parent: _scaleController, curve: Curves.easeOutCubic),
-    );
-    _shimmerAnimation = CurvedAnimation(
-      parent: _shimmerController,
-      curve: Curves.easeInOut,
     );
 
     _fadeController.forward();
@@ -97,7 +88,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _pageController.dispose();
     _fadeController.dispose();
     _scaleController.dispose();
-    _shimmerController.dispose();
+
     super.dispose();
   }
 
@@ -131,6 +122,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final bottomPad = MediaQuery.of(context).padding.bottom;
     final page = _pages[_currentPage];
     final accentColor = page['accent'] as Color;
+    final buttonWidth = _currentPage == _pages.length - 1 ? 160.0 : 60.0;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -170,10 +162,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   end: Alignment.bottomCenter,
                   stops: const [0.0, 0.25, 0.55, 1.0],
                   colors: [
-                    Colors.black.withOpacity(0.15),
+                    accentColor.withValues(alpha: 0.16),
                     Colors.transparent,
-                    Colors.black.withOpacity(0.55),
-                    Colors.black.withOpacity(0.92),
+                    Colors.black.withValues(alpha: 0.55),
+                    Colors.black.withValues(alpha: 0.92),
                   ],
                 ),
               ),
@@ -191,7 +183,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               height: 300,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: accentColor.withOpacity(0.18),
+                color: accentColor.withValues(alpha: 0.18),
               ),
             ),
           ),
@@ -215,14 +207,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.12),
+                          color: Colors.white.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                              color: Colors.white.withOpacity(0.2), width: 0.5),
+                              color: Colors.white.withValues(alpha: 0.2),
+                              width: 0.5),
                         ),
                         child: Text(
                           'ARUNIKA',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -245,18 +238,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 8),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.12),
+                              color: Colors.white.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                  color: Colors.white.withOpacity(0.2),
+                                  color: Colors.white.withValues(alpha: 0.2),
                                   width: 0.5),
                             ),
                             child: Text(
                               'Lewati',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white.withOpacity(0.85),
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white.withValues(alpha: 0.9),
                               ),
                             ),
                           ),
@@ -289,18 +282,19 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 6),
                         decoration: BoxDecoration(
-                          color: accentColor.withOpacity(0.25),
+                          color: Colors.white.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(30),
                           border: Border.all(
-                              color: accentColor.withOpacity(0.6), width: 0.8),
+                              color: accentColor.withValues(alpha: 0.55),
+                              width: 0.8),
                         ),
                         child: Text(
                           (page['tag'] as String).toUpperCase(),
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: accentColor,
-                            letterSpacing: 2.0,
+                            color: Colors.white,
+                            letterSpacing: 1.8,
                           ),
                         ),
                       ),
@@ -310,12 +304,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       // Title
                       Text(
                         page['title'] as String,
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 46,
-                          fontWeight: FontWeight.w700,
+                        style: GoogleFonts.inter(
+                          fontSize: 44,
+                          fontWeight: FontWeight.w800,
                           color: Colors.white,
                           height: 1.1,
-                          letterSpacing: -1.0,
+                          letterSpacing: -0.8,
                         ),
                       ),
 
@@ -337,10 +331,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       // Subtitle
                       Text(
                         page['subtitle'] as String,
-                        style: GoogleFonts.poppins(
-                          fontSize: 14.5,
-                          color: Colors.white.withOpacity(0.75),
-                          height: 1.7,
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          color: Colors.white.withValues(alpha: 0.82),
+                          height: 1.75,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
@@ -351,21 +345,22 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Indicator dots
                           Expanded(
                             child: Row(
+                              mainAxisAlignment: MainAxisAlignment.start,
                               children: List.generate(_pages.length, (i) {
                                 final isActive = i == _currentPage;
                                 return AnimatedContainer(
                                   duration: const Duration(milliseconds: 350),
                                   curve: Curves.easeOutCubic,
-                                  margin: const EdgeInsets.only(right: 8),
+                                  margin: EdgeInsets.only(
+                                      right: i == _pages.length - 1 ? 0 : 8),
                                   width: isActive ? 28 : 8,
                                   height: 8,
                                   decoration: BoxDecoration(
                                     color: isActive
                                         ? accentColor
-                                        : Colors.white.withOpacity(0.3),
+                                        : Colors.white.withValues(alpha: 0.3),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 );
@@ -374,46 +369,51 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           ),
 
                           // Next / Get Started button
-                          GestureDetector(
-                            onTap: _isAnimating ? null : _nextPage,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 400),
-                              padding: EdgeInsets.symmetric(
-                                horizontal:
-                                    _currentPage == _pages.length - 1 ? 28 : 0,
-                                vertical: 0,
-                              ),
-                              width:
-                                  _currentPage == _pages.length - 1 ? null : 60,
-                              height: 60,
-                              decoration: BoxDecoration(
-                                color: accentColor,
-                                borderRadius: BorderRadius.circular(
-                                  _currentPage == _pages.length - 1 ? 18 : 30,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: accentColor.withOpacity(0.45),
-                                    blurRadius: 24,
-                                    offset: const Offset(0, 8),
+                          SizedBox(
+                            width: buttonWidth,
+                            height: 60,
+                            child: GestureDetector(
+                              onTap: _isAnimating ? null : _nextPage,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 400),
+                                width: buttonWidth,
+                                height: 60,
+                                decoration: BoxDecoration(
+                                  color: accentColor,
+                                  borderRadius: BorderRadius.circular(
+                                    _currentPage == _pages.length - 1 ? 18 : 30,
                                   ),
-                                ],
-                              ),
-                              child: Center(
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color:
+                                          accentColor.withValues(alpha: 0.45),
+                                      blurRadius: 24,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
                                 child: _currentPage == _pages.length - 1
-                                    ? Text(
-                                        'Mulai Sekarang',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white,
-                                          letterSpacing: 0.3,
+                                    ? Center(
+                                        child: Text(
+                                          'Mulai Sekarang',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                            letterSpacing: 0.3,
+                                          ),
                                         ),
                                       )
-                                    : const Icon(
-                                        Icons.arrow_forward_rounded,
-                                        color: Colors.white,
-                                        size: 26,
+                                    : const Align(
+                                        alignment: Alignment.centerRight,
+                                        child: Padding(
+                                          padding: EdgeInsets.only(right: 12),
+                                          child: Icon(
+                                            Icons.arrow_forward_rounded,
+                                            color: Colors.white,
+                                            size: 26,
+                                          ),
+                                        ),
                                       ),
                               ),
                             ),
@@ -437,7 +437,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               height: 2,
               width: size.width * ((_currentPage + 1) / _pages.length),
               decoration: BoxDecoration(
-                color: accentColor.withOpacity(0.6),
+                color: accentColor.withValues(alpha: 0.6),
               ),
             ),
           ),

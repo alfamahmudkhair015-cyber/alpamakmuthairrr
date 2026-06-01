@@ -47,8 +47,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
     setState(() => _isProcessing = true);
     await Future.delayed(const Duration(seconds: 2));
     final bookingService = BookingService();
-    final success =
-        await bookingService.updatePaymentStatus(widget.bookingId, 'paid');
+    final success = await bookingService.updatePaymentStatus(
+      widget.bookingId,
+      'paid',
+      paymentMethod: _selectedMethod,
+    );
+
     if (!mounted) return;
     setState(() => _isProcessing = false);
     if (success) {

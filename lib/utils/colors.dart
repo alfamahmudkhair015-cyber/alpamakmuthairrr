@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color primary = Color(0xFF00A8CC);
-  static const Color primaryLight = Color(0xFFB0E9F5);
-  static const Color primaryDark = Color(0xFF0077A3);
-  static const Color accent = Color(0xFF3DC9F0);
-  static const Color secondary = Color(0xFF3DC9F0);
-  static const Color accentSoft = Color(0xFF87D5F9);
+  static const Color primary = Color(0xFF1E8B5B);
+  static const Color primaryLight = Color(0xFFA5D9C2);
+  static const Color primaryDark = Color(0xFF145F42);
+  static const Color accent = Color(0xFF3FC27C);
+  static const Color secondary = Color(0xFF3FC27C);
+  static const Color accentSoft = Color(0xFF9DEAC8);
   static const Color skyBlue = Color(0xFFE3F7FF);
   static const Color oceanBlue = Color(0xFF0B7EA0);
   static const Color lightBlue = Color(0xFFDDF3FF);
@@ -42,10 +42,15 @@ class AppColors {
 
 extension ColorWithValues on Color {
   Color withValues({double alpha = 1.0, int? red, int? green, int? blue}) {
+    final argb = toARGB32();
+    final currentRed = (argb >> 16) & 0xFF;
+    final currentGreen = (argb >> 8) & 0xFF;
+    final currentBlue = argb & 0xFF;
+
     return Color.fromRGBO(
-      red ?? this.red,
-      green ?? this.green,
-      blue ?? this.blue,
+      red ?? currentRed,
+      green ?? currentGreen,
+      blue ?? currentBlue,
       alpha,
     );
   }

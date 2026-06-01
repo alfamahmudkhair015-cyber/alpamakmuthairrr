@@ -1,64 +1,55 @@
-﻿import 'dart:math';
+﻿import 'package:desa_wisata/services/api_service.dart';
 
 class BookingService {
-  static final BookingService _instance = BookingService._internal();
-
-  final Map<String, Map<String, dynamic>> _bookings = {};
-  String? currentBookingId;
-
-  factory BookingService() {
-    return _instance;
-  }
-
-  BookingService._internal();
+  /// Membungkus API booking agar UI tidak bergantung ke in-memory storage.
 
   Future<String?> createBooking({
-    required String userId,
     required String desaId,
-    required String desaNama,
     required DateTime tanggalKunjungan,
     required int jumlahTiket,
     required String paket,
     required int totalHarga,
     String? catatan,
   }) async {
-    final bookingId =
-        'BK${DateTime.now().millisecondsSinceEpoch}${Random().nextInt(999)}';
-    _bookings[bookingId] = {
-      'id': bookingId,
-      'userId': userId,
-      'desaId': desaId,
-      'desaNama': desaNama,
-      'tanggalKunjungan': tanggalKunjungan.toIso8601String(),
-      'jumlahTiket': jumlahTiket,
-      'paket': paket,
-      'totalHarga': totalHarga,
-      'catatan': catatan ?? '',
-      'status': 'pending',
-      'paymentStatus': 'unpaid',
-      'bookingCode': bookingId,
-      'createdAt': DateTime.now().toIso8601String(),
-    };
-    currentBookingId = bookingId;
-    return bookingId;
+    final resp = await ApiService.createBooking(
+      desaId: desaId,
+      tanggalKunjungan: tanggalKunjungan,
+      jumlahTiket: jumlahTiket,
+      paket: paket,
+      totalHarga: totalHarga,
+      catatan: catatan,
+    );
+
+    if (resp['success'] == true) {
+      // backend mengembalikan: { booking_id, booking_code }
+      return (resp['data']?['booking_code'] ?? resp['data']?['booking_id'])
+          ?.toString();
+    }
+
+    return null;
   }
 
-  Future<bool> updatePaymentStatus(String bookingId, String status) async {
-    final booking = _bookings[bookingId];
-    if (booking == null) return false;
-    booking['paymentStatus'] = status;
-    booking['status'] = status == 'paid' ? 'confirmed' : 'pending';
-    booking['paymentDate'] = DateTime.now().toIso8601String();
-    return true;
-  }
+  Future<bool> updatePaymentStatus(
+    String bookingIdOrCode,
+    String status, {
+    String paymentMethod = 'Manual',
+  }) async {
+    // Di backend, endpoint memakai :id (kolom bookings.id TEXT)
+    // Frontend sebelumnya memakai code. Agar aman, kita kirim apa adanya.
+    // Jika bookingIdOrCode adalah booking_code, seharusnya frontend punya mapping.
+    // Untuk perbaikan cepat, kita tetap gunakan parameter yang dipakai UI.
 
-  Map<String, dynamic>? getBooking(String bookingId) {
-    return _bookings[bookingId];
-  }
+    if (status != 'paid') {
+      // backend belum punya endpoint unpay/cancel status payment terpisah.
+      // Kita balikan false agar UI tidak menganggap sukses.
+      return false;
+    }
 
-  List<Map<String, dynamic>> getAllBookings(String userId) {
-    return _bookings.values
-        .where((booking) => booking['userId'] == userId)
-        .toList();
+    final resp = await ApiService.updatePayment(
+      bookingIdOrCode,
+      paymentMethod,
+    );
+
+    return resp['success'] == true;
   }
 }

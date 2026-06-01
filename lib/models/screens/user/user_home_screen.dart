@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:desa_wisata/services/auth_service.dart';
 import 'desa_detail_screen.dart';
 import 'profile_screen.dart';
+import 'booking_screen.dart';
 
 // ─── WARNA DARK GREEN ARUNIKA ──────────────────────────────────
 const _bgDeep = Color(0xFF021E1C);
@@ -95,19 +96,27 @@ class _LuxuryBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
+    final height = mq.size.height;
+    final horizontalPadding = width * 0.05;
+    final bottomPadding = mq.padding.bottom + 8;
+    final navHeight = (height * 0.09).clamp(56.0, 90.0);
+
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        padding: EdgeInsets.fromLTRB(
+            horizontalPadding, 0, horizontalPadding, bottomPadding),
         child: Container(
-          height: 68,
+          height: navHeight,
           decoration: BoxDecoration(
             color: _card,
             borderRadius: BorderRadius.circular(28),
             border: Border.all(color: _cardBorder, width: 1),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.30),
+                color: Colors.black.withOpacity(0.30),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),
@@ -117,27 +126,33 @@ class _LuxuryBottomNav extends StatelessWidget {
             children: [
               Expanded(
                 child: _NavItem(
-                    icon: Icons.home_rounded,
-                    label: 'Home',
-                    index: 0,
-                    selected: selectedIndex,
-                    onTap: onTap),
+                  icon: Icons.home_rounded,
+                  label: 'Home',
+                  index: 0,
+                  selected: selectedIndex,
+                  onTap: onTap,
+                  navHeight: navHeight,
+                ),
               ),
               Expanded(
                 child: _NavItem(
-                    icon: Icons.explore_rounded,
-                    label: 'Discover',
-                    index: 1,
-                    selected: selectedIndex,
-                    onTap: onTap),
+                  icon: Icons.explore_rounded,
+                  label: 'Discover',
+                  index: 1,
+                  selected: selectedIndex,
+                  onTap: onTap,
+                  navHeight: navHeight,
+                ),
               ),
               Expanded(
                 child: _NavItem(
-                    icon: Icons.person_rounded,
-                    label: 'Profile',
-                    index: 2,
-                    selected: selectedIndex,
-                    onTap: onTap),
+                  icon: Icons.person_rounded,
+                  label: 'Profile',
+                  index: 2,
+                  selected: selectedIndex,
+                  onTap: onTap,
+                  navHeight: navHeight,
+                ),
               ),
             ],
           ),
@@ -147,52 +162,60 @@ class _LuxuryBottomNav extends StatelessWidget {
   }
 }
 
+// ─── NAV ITEM ──────────────────────────────────────────────────
 class _NavItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final int index, selected;
   final ValueChanged<int> onTap;
+  final double navHeight;
+
   const _NavItem({
     required this.icon,
     required this.label,
     required this.index,
     required this.selected,
     required this.onTap,
+    required this.navHeight,
   });
 
   @override
   Widget build(BuildContext context) {
     final isActive = index == selected;
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
+    final iconSize = (navHeight * 0.32).clamp(18.0, 28.0);
+    final labelFontSize = (width * 0.028).clamp(10.0, 14.0);
+
     return GestureDetector(
       onTap: () => onTap(index),
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        height: 68,
+        height: navHeight,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 250),
               curve: Curves.easeOut,
-              width: 46,
-              height: 30,
+              width: iconSize * 2.1,
+              height: iconSize * 1.4,
               decoration: BoxDecoration(
-                color: isActive
-                    ? _emerald.withValues(alpha: 0.18)
-                    : Colors.transparent,
+                color:
+                    isActive ? _emerald.withOpacity(0.18) : Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
                 icon,
-                size: 21,
+                size: iconSize,
                 color: isActive ? _emerald : _textDim,
               ),
             ),
-            const SizedBox(height: 3),
+            SizedBox(height: navHeight * 0.04),
             Text(
               label,
               style: GoogleFonts.poppins(
-                fontSize: 11,
+                fontSize: labelFontSize,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                 color: isActive ? _emerald : _textDim,
               ),
@@ -221,7 +244,6 @@ class _HomeContentState extends State<HomeContent>
   final PageController _pageController = PageController();
   Timer? _autoScrollTimer;
 
-  // ── VIDEO CONTROLLER ──────────────────────────────────────────
   VideoPlayerController? _heroVideoController;
 
   late AnimationController _entranceCtrl;
@@ -368,7 +390,7 @@ class _HomeContentState extends State<HomeContent>
       ..repeat();
     _entranceCtrl.forward();
     _startAutoScroll();
-    _initHeroVideo(); // ← inisialisasi video
+    _initHeroVideo();
   }
 
   void _startAutoScroll() {
@@ -387,7 +409,7 @@ class _HomeContentState extends State<HomeContent>
     _pageController.dispose();
     _entranceCtrl.dispose();
     _shimmerCtrl.dispose();
-    _heroVideoController?.dispose(); // ← dispose video
+    _heroVideoController?.dispose();
     ErrorWidget.builder = _oldErrorWidgetBuilder;
     super.dispose();
   }
@@ -396,6 +418,8 @@ class _HomeContentState extends State<HomeContent>
   Widget build(BuildContext context) {
     final authService = Provider.of<AuthService>(context);
     final userName = authService.currentUser?.name ?? 'Traveler';
+    final mq = MediaQuery.of(context);
+    final screenHeight = mq.size.height;
 
     return SafeArea(
       bottom: false,
@@ -404,23 +428,24 @@ class _HomeContentState extends State<HomeContent>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 16),
+            SizedBox(height: screenHeight * 0.015),
             _buildHeader(userName),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             _buildCategories(),
-            const SizedBox(height: 20),
-            _buildHeroBanner(), // ← sudah pakai video
-            const SizedBox(height: 28),
+            const SizedBox(height: 18),
+            _buildHeroBanner(),
+            const SizedBox(height: 24),
             _buildSectionHeader('Popular di Lombok', 'Lihat semua'),
-            const SizedBox(height: 14),
-            _buildPopularCards(),
-            const SizedBox(height: 28),
-            _buildSectionHeader('Rekomendasi untukmu', 'Lihat semua'),
-            const SizedBox(height: 14),
-            _buildRecommendations(),
             const SizedBox(height: 12),
+            _buildPopularCards(),
+            const SizedBox(height: 24),
+            _buildSectionHeader('Rekomendasi untukmu', 'Lihat semua'),
+            const SizedBox(height: 12),
+            _buildRecommendations(),
+            const SizedBox(height: 10),
             _buildDotIndicators(),
-            const SizedBox(height: 110),
+            // Bottom spacing = nav bar height + extra padding
+            SizedBox(height: screenHeight * 0.13),
           ],
         ),
       ),
@@ -428,30 +453,40 @@ class _HomeContentState extends State<HomeContent>
   }
 
   Widget _buildHeader(String userName) {
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: width * 0.05),
       child: Row(
         children: [
-          _GoldRingAvatar(),
-          const SizedBox(width: 14),
+          const _GoldRingAvatar(),
+          SizedBox(width: width * 0.035),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Selamat datang,',
-                    style: GoogleFonts.poppins(fontSize: 12, color: _textDim)),
+                Text(
+                  'Selamat datang,',
+                  style: GoogleFonts.poppins(
+                    fontSize: (width * 0.03).clamp(11.0, 13.0),
+                    color: _textDim,
+                  ),
+                ),
                 RichText(
                   text: TextSpan(children: [
                     TextSpan(
-                        text: 'Gabung ',
-                        style: GoogleFonts.poppins(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: _emeraldDeep)),
+                      text: 'Gabung ',
+                      style: GoogleFonts.poppins(
+                        fontSize: (width * 0.042).clamp(15.0, 19.0),
+                        fontWeight: FontWeight.w800,
+                        color: _emeraldDeep,
+                      ),
+                    ),
                     TextSpan(
                       text: 'ARUNIKA',
                       style: GoogleFonts.poppins(
-                        fontSize: 17,
+                        fontSize: (width * 0.042).clamp(15.0, 19.0),
                         fontWeight: FontWeight.w800,
                         foreground: Paint()
                           ..shader = const LinearGradient(
@@ -461,11 +496,11 @@ class _HomeContentState extends State<HomeContent>
                     ),
                   ]),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   'Jelajahi keindahan Lombok ✦',
                   style: GoogleFonts.poppins(
-                    fontSize: 11,
+                    fontSize: (width * 0.027).clamp(10.0, 12.0),
                     color: _textDim,
                     letterSpacing: 0.3,
                   ),
@@ -473,92 +508,33 @@ class _HomeContentState extends State<HomeContent>
               ],
             ),
           ),
-          _AnimatedBell(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearchBar() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: 54,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: _card,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _cardBorder, width: 1),
-                boxShadow: [
-                  BoxShadow(
-                      color: _bgDeep.withValues(alpha: 0.3),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8))
-                ],
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.search_rounded, color: _textDim, size: 22),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      style: GoogleFonts.poppins(
-                          fontSize: 13, color: _textPrimary),
-                      decoration: InputDecoration(
-                        hintText: 'Cari destinasi wisata di Lombok...',
-                        hintStyle:
-                            GoogleFonts.poppins(fontSize: 13, color: _textDim),
-                        border: InputBorder.none,
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [_gold, _goldDeep]),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                    color: _gold.withValues(alpha: 0.40),
-                    blurRadius: 16,
-                    offset: const Offset(0, 8))
-              ],
-            ),
-            child:
-                const Icon(Icons.tune_rounded, color: Colors.white, size: 22),
-          ),
+          const _AnimatedBell(),
         ],
       ),
     );
   }
 
   Widget _buildCategories() {
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: width * 0.05),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        padding: EdgeInsets.symmetric(
+          horizontal: width * 0.03,
+          vertical: width * 0.03,
+        ),
         decoration: BoxDecoration(
           color: _card,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: _cardBorder, width: 1),
           boxShadow: [
             BoxShadow(
-                color: _bgDeep.withValues(alpha: 0.3),
-                blurRadius: 16,
-                offset: const Offset(0, 8))
+              color: _bgDeep.withOpacity(0.3),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+            ),
           ],
         ),
         child: SingleChildScrollView(
@@ -568,7 +544,7 @@ class _HomeContentState extends State<HomeContent>
             mainAxisSize: MainAxisSize.min,
             children: _categories
                 .map((cat) => Padding(
-                      padding: const EdgeInsets.only(right: 14),
+                      padding: EdgeInsets.only(right: width * 0.035),
                       child: _buildCategoryItem(cat['icon'] as IconData,
                           cat['label'] as String, cat['value'] as String),
                     ))
@@ -581,6 +557,12 @@ class _HomeContentState extends State<HomeContent>
 
   Widget _buildCategoryItem(IconData icon, String label, String value) {
     final isSelected = _selectedCategory == value;
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
+    final iconBoxSize = (width * 0.13).clamp(44.0, 58.0);
+    final iconSize = (iconBoxSize * 0.42).clamp(18.0, 24.0);
+    final fontSize = (width * 0.025).clamp(9.0, 12.0);
+
     return GestureDetector(
       onTap: () {
         try {
@@ -595,8 +577,8 @@ class _HomeContentState extends State<HomeContent>
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 52,
-            height: 52,
+            width: iconBoxSize,
+            height: iconBoxSize,
             decoration: BoxDecoration(
               gradient: isSelected
                   ? const LinearGradient(
@@ -609,136 +591,112 @@ class _HomeContentState extends State<HomeContent>
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                          color: _emerald.withValues(alpha: 0.35),
-                          blurRadius: 14,
-                          offset: const Offset(0, 6))
+                        color: _emerald.withOpacity(0.35),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      )
                     ]
                   : [],
             ),
-            child: Icon(icon, size: 22, color: isSelected ? _bgDeep : _textDim),
+            child: Icon(icon,
+                size: iconSize, color: isSelected ? _bgDeep : _textDim),
           ),
           const SizedBox(height: 6),
-          Text(label,
-              style: GoogleFonts.poppins(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? _emerald : _textDim)),
+          Text(
+            label,
+            style: GoogleFonts.poppins(
+              fontSize: fontSize,
+              fontWeight: FontWeight.w600,
+              color: isSelected ? _emerald : _textDim,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // HERO BANNER — VIDEO AUTOPLAY + FALLBACK GAMBAR
-  // ═══════════════════════════════════════════════════════════════
+  // ── VIDEO HERO BANNER ─────────────────────────────────────────
   Future<void> _initHeroVideo() async {
     const assetPath = 'assets/images/Wisata Lombok.mp4';
     debugPrint(
         '🎬 [Hero Video] Starting initialization with asset: $assetPath');
 
     VideoPlayerController? controller;
-
     try {
-      debugPrint('🎬 [Hero Video] Creating asset controller...');
       controller = VideoPlayerController.asset(assetPath);
-
-      debugPrint(
-          '🎬 [Hero Video] Initializing asset controller (10s timeout)...');
       await controller.initialize().timeout(const Duration(seconds: 10));
 
-      debugPrint(
-          '🎬 [Hero Video] Asset controller initialized: ${controller.value.isInitialized}');
       if (!controller.value.isInitialized) {
         throw Exception('Controller not initialized after await');
       }
 
-      debugPrint('🎬 [Hero Video] Setting looping and volume...');
       await controller.setLooping(true);
       await controller.setVolume(0);
 
       if (!mounted) {
-        debugPrint('🎬 [Hero Video] Widget not mounted, disposing');
         await controller.dispose();
         return;
       }
 
-      debugPrint('🎬 [Hero Video] Setting state and playing...');
       setState(() => _heroVideoController = controller);
       await controller.play();
       debugPrint('🎬 [Hero Video] ✅ Asset playback started successfully!');
     } catch (e, st) {
-      debugPrint('❌ [Hero Video] Asset init failed: $e');
-      debugPrint('❌ [Hero Video] Stack trace: $st');
+      debugPrint('❌ [Hero Video] Asset init failed: $e\n$st');
       await controller?.dispose();
-
-      debugPrint('🎬 [Hero Video] Attempting file fallback...');
       await _initHeroVideoFallback(assetPath);
     }
   }
 
   Future<void> _initHeroVideoFallback(String assetPath) async {
     try {
-      debugPrint(
-          '🎬 [Hero Video Fallback] Loading asset bytes from: $assetPath');
       final data =
           await rootBundle.load(assetPath).timeout(const Duration(seconds: 10));
       final bytes = data.buffer.asUint8List();
-      debugPrint('🎬 [Hero Video Fallback] Loaded ${bytes.length} bytes');
-
-      final tmpDir = Directory.systemTemp;
-      final tmpFile = File('${tmpDir.path}/desa_hero.mp4');
-
-      debugPrint(
-          '🎬 [Hero Video Fallback] Writing to temp file: ${tmpFile.path}');
+      final tmpFile = File('${Directory.systemTemp.path}/desa_hero.mp4');
       await tmpFile.writeAsBytes(bytes, flush: true);
-      debugPrint('🎬 [Hero Video Fallback] Temp file created');
 
-      debugPrint('🎬 [Hero Video Fallback] Creating file controller...');
       final controller = VideoPlayerController.file(tmpFile);
-
-      debugPrint(
-          '🎬 [Hero Video Fallback] Initializing file controller (15s timeout)...');
       await controller.initialize().timeout(const Duration(seconds: 15));
-      debugPrint(
-          '🎬 [Hero Video Fallback] File controller initialized: ${controller.value.isInitialized}');
-
       await controller.setLooping(true);
       await controller.setVolume(0);
 
       if (!mounted) {
-        debugPrint('🎬 [Hero Video Fallback] Widget not mounted, disposing');
         await controller.dispose();
         return;
       }
 
-      debugPrint('🎬 [Hero Video Fallback] Setting state and playing...');
       setState(() => _heroVideoController = controller);
       await controller.play();
-      debugPrint(
-          '🎬 [Hero Video Fallback] ✅ File playback started successfully!');
+      debugPrint('🎬 [Hero Video Fallback] ✅ File playback started!');
     } catch (e, st) {
-      debugPrint('❌ [Hero Video Fallback] File init failed: $e');
-      debugPrint('❌ [Hero Video Fallback] Stack trace: $st');
+      debugPrint('❌ [Hero Video Fallback] File init failed: $e\n$st');
     }
   }
 
   Widget _buildHeroBanner() {
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
+    final height = mq.size.height;
+    // Responsif: sekitar 23% tinggi layar, min 160, max 240
+    final bannerHeight = (height * 0.23).clamp(160.0, 240.0);
+
     final ctrl = _heroVideoController;
     final videoReady =
         ctrl != null && ctrl.value.isInitialized && !ctrl.value.hasError;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25),
+      padding: EdgeInsets.symmetric(horizontal: width * 0.06),
       child: Container(
-        height: 200,
+        height: bannerHeight,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: _bgDeep.withValues(alpha: 0.50),
+              color: _bgDeep.withOpacity(0.50),
               blurRadius: 24,
               offset: const Offset(0, 14),
-            )
+            ),
           ],
         ),
         child: ClipRRect(
@@ -758,11 +716,8 @@ class _HomeContentState extends State<HomeContent>
                   errorBuilder: (_, __, ___) => Container(
                     color: _bgLight,
                     child: const Center(
-                      child: Icon(
-                        Icons.play_circle_outline,
-                        color: Colors.white38,
-                        size: 48,
-                      ),
+                      child: Icon(Icons.play_circle_outline,
+                          color: Colors.white38, size: 48),
                     ),
                   ),
                 ),
@@ -772,27 +727,35 @@ class _HomeContentState extends State<HomeContent>
   }
 
   Widget _buildSectionHeader(String title, String action) {
+    final width = MediaQuery.of(context).size.width;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: width * 0.05),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title,
-              style: GoogleFonts.poppins(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: _textPrimary)),
+          Text(
+            title,
+            style: GoogleFonts.poppins(
+              fontSize: (width * 0.042).clamp(14.0, 18.0),
+              fontWeight: FontWeight.w800,
+              color: _textPrimary,
+            ),
+          ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
-                color: _emerald.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _cardBorder, width: 1)),
-            child: Text('$action  ›',
-                style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: _emerald)),
+              color: _emerald.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _cardBorder, width: 1),
+            ),
+            child: Text(
+              '$action  ›',
+              style: GoogleFonts.poppins(
+                fontSize: (width * 0.029).clamp(10.0, 13.0),
+                fontWeight: FontWeight.w700,
+                color: _emerald,
+              ),
+            ),
           ),
         ],
       ),
@@ -800,10 +763,17 @@ class _HomeContentState extends State<HomeContent>
   }
 
   Widget _buildPopularCards() {
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
+    final height = mq.size.height;
+    // Kartu responsif: ~28% lebar layar, tidak lebih dari 140
+    final cardWidth = (width * 0.28).clamp(110.0, 140.0);
+    final listHeight = (height * 0.22).clamp(160.0, 200.0);
+
     return SizedBox(
-      height: 185,
+      height: listHeight,
       child: ListView.builder(
-        padding: const EdgeInsets.only(left: 16, top: 6, bottom: 6),
+        padding: EdgeInsets.only(left: width * 0.04, top: 6, bottom: 6),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         itemCount: _popularFiltered.length,
@@ -819,6 +789,7 @@ class _HomeContentState extends State<HomeContent>
             ),
             child: _LuxuryPopularCard(
               item: item,
+              cardWidth: cardWidth,
               onTap: () {
                 try {
                   Navigator.push(
@@ -850,16 +821,20 @@ class _HomeContentState extends State<HomeContent>
   }
 
   Widget _buildRecommendations() {
+    final height = MediaQuery.of(context).size.height;
+    final recHeight = (height * 0.25).clamp(190.0, 230.0);
+
     return SizedBox(
-      height: 210,
+      height: recHeight,
       child: PageView.builder(
         controller: _pageController,
         itemCount: _recommendations.length,
         onPageChanged: (i) => setState(() => _bannerPage = i),
         itemBuilder: (context, index) {
           final rec = _recommendations[index];
+          final width = MediaQuery.of(context).size.width;
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.symmetric(horizontal: width * 0.05),
             child: _LuxuryRecCard(item: rec),
           );
         },
@@ -906,6 +881,8 @@ class _HomeContentState extends State<HomeContent>
 
 // ─── GOLD RING AVATAR ──────────────────────────────────────────
 class _GoldRingAvatar extends StatefulWidget {
+  const _GoldRingAvatar();
+
   @override
   State<_GoldRingAvatar> createState() => _GoldRingAvatarState();
 }
@@ -930,11 +907,14 @@ class _GoldRingAvatarState extends State<_GoldRingAvatar>
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    final avatarSize = (width * 0.14).clamp(48.0, 64.0);
+
     return AnimatedBuilder(
       animation: _ctrl,
       builder: (_, child) => Container(
-        width: 58,
-        height: 58,
+        width: avatarSize,
+        height: avatarSize,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: SweepGradient(
@@ -949,8 +929,9 @@ class _GoldRingAvatarState extends State<_GoldRingAvatar>
       ),
       child: Container(
         decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: _bgDeep, width: 2)),
+          shape: BoxShape.circle,
+          border: Border.all(color: _bgDeep, width: 2),
+        ),
         child: ClipOval(
           child: Image.asset(
             'assets/images/avatar.jpg',
@@ -968,6 +949,8 @@ class _GoldRingAvatarState extends State<_GoldRingAvatar>
 
 // ─── ANIMATED BELL ─────────────────────────────────────────────
 class _AnimatedBell extends StatefulWidget {
+  const _AnimatedBell();
+
   @override
   State<_AnimatedBell> createState() => _AnimatedBellState();
 }
@@ -1002,21 +985,25 @@ class _AnimatedBellState extends State<_AnimatedBell>
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    final btnSize = (width * 0.115).clamp(42.0, 52.0);
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Container(
-          width: 48,
-          height: 48,
+          width: btnSize,
+          height: btnSize,
           decoration: BoxDecoration(
             color: _card,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: _cardBorder, width: 1),
             boxShadow: [
               BoxShadow(
-                  color: _bgDeep.withValues(alpha: 0.3),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6))
+                color: _bgDeep.withOpacity(0.3),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
             ],
           ),
           child: AnimatedBuilder(
@@ -1038,7 +1025,7 @@ class _AnimatedBellState extends State<_AnimatedBell>
               shape: BoxShape.circle,
               border: Border.all(color: _card, width: 2),
               boxShadow: [
-                BoxShadow(color: _gold.withValues(alpha: 0.5), blurRadius: 6)
+                BoxShadow(color: _gold.withOpacity(0.5), blurRadius: 6)
               ],
             ),
           ),
@@ -1052,7 +1039,13 @@ class _AnimatedBellState extends State<_AnimatedBell>
 class _LuxuryPopularCard extends StatefulWidget {
   final Map<String, dynamic> item;
   final VoidCallback onTap;
-  const _LuxuryPopularCard({required this.item, required this.onTap});
+  final double cardWidth;
+
+  const _LuxuryPopularCard({
+    required this.item,
+    required this.onTap,
+    required this.cardWidth,
+  });
 
   @override
   State<_LuxuryPopularCard> createState() => _LuxuryPopularCardState();
@@ -1081,6 +1074,8 @@ class _LuxuryPopularCardState extends State<_LuxuryPopularCard>
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+
     return GestureDetector(
       onTapDown: (_) => _pressCtrl.reverse(),
       onTapUp: (_) {
@@ -1097,15 +1092,16 @@ class _LuxuryPopularCardState extends State<_LuxuryPopularCard>
       child: ScaleTransition(
         scale: _pressCtrl,
         child: Container(
-          width: 125,
-          margin: const EdgeInsets.only(right: 10),
+          width: widget.cardWidth,
+          margin: EdgeInsets.only(right: width * 0.025),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                  color: _bgDeep.withValues(alpha: 0.40),
-                  blurRadius: 18,
-                  offset: const Offset(6, 10))
+                color: _bgDeep.withOpacity(0.40),
+                blurRadius: 18,
+                offset: const Offset(6, 10),
+              ),
             ],
           ),
           child: ClipRRect(
@@ -1132,7 +1128,7 @@ class _LuxuryPopularCardState extends State<_LuxuryPopularCard>
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          _bgDeep.withValues(alpha: 0.88)
+                          _bgDeep.withOpacity(0.88),
                         ],
                         stops: const [0.4, 1.0],
                       ),
@@ -1150,8 +1146,7 @@ class _LuxuryPopularCardState extends State<_LuxuryPopularCard>
                           const LinearGradient(colors: [_gold, _goldDeep]),
                       borderRadius: BorderRadius.circular(10),
                       boxShadow: [
-                        BoxShadow(
-                            color: _gold.withValues(alpha: 0.4), blurRadius: 8)
+                        BoxShadow(color: _gold.withOpacity(0.4), blurRadius: 8)
                       ],
                     ),
                     child: Row(
@@ -1160,11 +1155,14 @@ class _LuxuryPopularCardState extends State<_LuxuryPopularCard>
                         const Icon(Icons.star_rounded,
                             size: 10, color: Colors.white),
                         const SizedBox(width: 3),
-                        Text(widget.item['rating'].toString(),
-                            style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white)),
+                        Text(
+                          widget.item['rating'].toString(),
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1176,24 +1174,31 @@ class _LuxuryPopularCardState extends State<_LuxuryPopularCard>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.item['name'] as String,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white)),
+                      Text(
+                        widget.item['name'] as String,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: (width * 0.029).clamp(10.0, 13.0),
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
                       const SizedBox(height: 3),
                       Row(
                         children: [
                           const Icon(Icons.location_on, size: 10, color: _gold),
                           const SizedBox(width: 2),
                           Expanded(
-                            child: Text(widget.item['location'] as String,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
-                                    fontSize: 9, color: _textDim)),
+                            child: Text(
+                              widget.item['location'] as String,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                fontSize: (width * 0.022).clamp(8.0, 10.0),
+                                color: _textDim,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -1229,14 +1234,17 @@ class _LuxuryRecCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-              color: _bgDeep.withValues(alpha: 0.40),
-              blurRadius: 24,
-              offset: const Offset(0, 14))
+            color: _bgDeep.withOpacity(0.40),
+            blurRadius: 24,
+            offset: const Offset(0, 14),
+          ),
         ],
       ),
       child: ClipRRect(
@@ -1260,7 +1268,10 @@ class _LuxuryRecCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
-                  colors: [Colors.transparent, _bgDeep.withValues(alpha: 0.96)],
+                  colors: [
+                    Colors.transparent,
+                    _bgDeep.withOpacity(0.96),
+                  ],
                   stops: const [0.25, 1.0],
                 ),
               ),
@@ -1282,7 +1293,7 @@ class _LuxuryRecCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(18),
+              padding: EdgeInsets.all(width * 0.04),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1291,14 +1302,15 @@ class _LuxuryRecCard extends StatelessWidget {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: _badgeColor,
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                                color: _badgeColor.withValues(alpha: 0.4),
-                                blurRadius: 10)
+                              color: _badgeColor.withOpacity(0.4),
+                              blurRadius: 10,
+                            ),
                           ],
                         ),
                         child: Row(
@@ -1306,19 +1318,22 @@ class _LuxuryRecCard extends StatelessWidget {
                           children: [
                             const Text('🔥', style: TextStyle(fontSize: 10)),
                             const SizedBox(width: 5),
-                            Text(item['badge'] as String,
-                                style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white)),
+                            Text(
+                              item['badge'] as String,
+                              style: GoogleFonts.poppins(
+                                fontSize: (width * 0.028).clamp(10.0, 12.0),
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       Container(
-                        width: 38,
-                        height: 38,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
-                          color: _card.withValues(alpha: 0.80),
+                          color: _card.withOpacity(0.80),
                           shape: BoxShape.circle,
                           border: Border.all(color: _cardBorder, width: 1),
                         ),
@@ -1328,31 +1343,42 @@ class _LuxuryRecCard extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
-                  Text(item['name'] as String,
-                      style: GoogleFonts.poppins(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white)),
+                  Text(
+                    item['name'] as String,
+                    style: GoogleFonts.poppins(
+                      fontSize: (width * 0.053).clamp(18.0, 24.0),
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
                       const Icon(Icons.location_on, size: 13, color: _gold),
                       const SizedBox(width: 4),
-                      Text(item['location'] as String,
-                          style: GoogleFonts.poppins(
-                              fontSize: 11, color: _textDim)),
+                      Text(
+                        item['location'] as String,
+                        style: GoogleFonts.poppins(
+                          fontSize: (width * 0.027).clamp(10.0, 13.0),
+                          color: _textDim,
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Mulai dari',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 10, color: _textDim)),
+                          Text(
+                            'Mulai dari',
+                            style: GoogleFonts.poppins(
+                              fontSize: (width * 0.025).clamp(9.0, 11.0),
+                              color: _textDim,
+                            ),
+                          ),
                           ShaderMask(
                             shaderCallback: (bounds) =>
                                 const LinearGradient(colors: [_gold, _goldDeep])
@@ -1360,24 +1386,26 @@ class _LuxuryRecCard extends StatelessWidget {
                             child: Text(
                               'Rp${NumberFormat.decimalPattern('id').format(item['price'])}',
                               style: GoogleFonts.poppins(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white),
+                                fontSize: (width * 0.043).clamp(15.0, 20.0),
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           gradient:
                               const LinearGradient(colors: [_gold, _goldDeep]),
                           borderRadius: BorderRadius.circular(14),
                           boxShadow: [
                             BoxShadow(
-                                color: _gold.withValues(alpha: 0.4),
-                                blurRadius: 10)
+                              color: _gold.withOpacity(0.4),
+                              blurRadius: 10,
+                            ),
                           ],
                         ),
                         child: Row(
@@ -1385,11 +1413,14 @@ class _LuxuryRecCard extends StatelessWidget {
                             const Icon(Icons.star_rounded,
                                 size: 13, color: Colors.white),
                             const SizedBox(width: 4),
-                            Text(item['rating'].toString(),
-                                style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white)),
+                            Text(
+                              item['rating'].toString(),
+                              style: GoogleFonts.poppins(
+                                fontSize: (width * 0.032).clamp(11.0, 14.0),
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -1555,7 +1586,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   List<Map<String, dynamic>> get _filtered {
     var list = _all.where((item) {
-      final matchSearch = _searchQuery.isEmpty ||
+      return _searchQuery.isEmpty ||
           item['name']
               .toString()
               .toLowerCase()
@@ -1564,7 +1595,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               .toString()
               .toLowerCase()
               .contains(_searchQuery.toLowerCase());
-      return matchSearch;
     }).toList();
 
     if (_sortBy == 'Rating') {
@@ -1656,7 +1686,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   decoration: BoxDecoration(
                     color: active
-                        ? _emerald.withValues(alpha: 0.12)
+                        ? _emerald.withOpacity(0.12)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
@@ -1688,6 +1718,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   Widget build(BuildContext context) {
     final filtered = _filtered;
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
 
     return SafeArea(
       bottom: false,
@@ -1695,7 +1727,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            padding: EdgeInsets.fromLTRB(width * 0.05, 16, width * 0.05, 0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1703,16 +1735,23 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Discover',
-                          style: GoogleFonts.poppins(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                              color: _textPrimary,
-                              height: 1.1)),
+                      Text(
+                        'Discover',
+                        style: GoogleFonts.poppins(
+                          fontSize: (width * 0.068).clamp(22.0, 30.0),
+                          fontWeight: FontWeight.w800,
+                          color: _textPrimary,
+                          height: 1.1,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text('Temukan semua wisata di Lombok ✨',
-                          style: GoogleFonts.poppins(
-                              fontSize: 12, color: _textDim)),
+                      Text(
+                        'Temukan semua wisata di Lombok ✨',
+                        style: GoogleFonts.poppins(
+                          fontSize: (width * 0.028).clamp(10.0, 13.0),
+                          color: _textDim,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1727,9 +1766,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       border: Border.all(color: _cardBorder),
                       boxShadow: [
                         BoxShadow(
-                            color: _bgDeep.withValues(alpha: 0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4))
+                          color: _bgDeep.withOpacity(0.3),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
                       ],
                     ),
                     child: const Icon(Icons.filter_list_rounded,
@@ -1741,7 +1781,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           ),
           const SizedBox(height: 14),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.symmetric(horizontal: width * 0.05),
             child: Container(
               height: 50,
               decoration: BoxDecoration(
@@ -1750,9 +1790,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 border: Border.all(color: _cardBorder),
                 boxShadow: [
                   BoxShadow(
-                      color: _bgDeep.withValues(alpha: 0.2),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4))
+                    color: _bgDeep.withOpacity(0.2),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
                 ],
               ),
               child: Row(
@@ -1780,22 +1821,28 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           ),
           const SizedBox(height: 12),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.symmetric(horizontal: width * 0.05),
             child: Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Semua Destinasi',
-                          style: GoogleFonts.poppins(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: _textPrimary)),
                       Text(
-                          'Lebih dari ${_all.length} destinasi menunggu untuk kamu jelajahi.',
-                          style: GoogleFonts.poppins(
-                              fontSize: 11, color: _textDim)),
+                        'Semua Destinasi',
+                        style: GoogleFonts.poppins(
+                          fontSize: (width * 0.037).clamp(13.0, 16.0),
+                          fontWeight: FontWeight.w700,
+                          color: _textPrimary,
+                        ),
+                      ),
+                      Text(
+                        'Lebih dari ${_all.length} destinasi menunggu untuk kamu jelajahi.',
+                        style: GoogleFonts.poppins(
+                          fontSize: (width * 0.026).clamp(9.0, 12.0),
+                          color: _textDim,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1803,11 +1850,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   onTap: _showSortSheet,
                   child: Row(
                     children: [
-                      Text('Urutkan',
-                          style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _emerald)),
+                      Text(
+                        'Urutkan',
+                        style: GoogleFonts.poppins(
+                          fontSize: (width * 0.029).clamp(11.0, 13.0),
+                          fontWeight: FontWeight.w600,
+                          color: _emerald,
+                        ),
+                      ),
                       const SizedBox(width: 3),
                       const Icon(Icons.keyboard_arrow_down_rounded,
                           color: _emerald, size: 18),
@@ -1835,7 +1885,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   )
                 : ListView.builder(
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+                    padding: EdgeInsets.fromLTRB(
+                      width * 0.04,
+                      0,
+                      width * 0.04,
+                      // padding bawah = nav bar + extra
+                      mq.padding.bottom + 90,
+                    ),
                     itemCount: filtered.length,
                     itemBuilder: (_, i) {
                       final item = filtered[i];
@@ -1846,9 +1902,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                             borderRadius: BorderRadius.circular(18),
                             boxShadow: [
                               BoxShadow(
-                                  color: _bgDeep.withValues(alpha: 0.30),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 8)),
+                                color: _bgDeep.withOpacity(0.30),
+                                blurRadius: 12,
+                                offset: const Offset(0, 8),
+                              ),
                             ],
                           ),
                           child: ClipRRect(
@@ -1860,7 +1917,26 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                   context,
                                   PageRouteBuilder(
                                     pageBuilder: (_, __, ___) =>
-                                        _DestinationDetailPage(item: item),
+                                        DesaDetailScreen(
+                                      desaId: item['id'].toString(),
+                                      desaData: {
+                                        'nama': item['name'],
+                                        'lokasi': item['location'],
+                                        'harga_tiket': item['price'],
+                                        'rating': item['rating'],
+                                        'image_url': item['image'],
+                                        'jam_buka': item.containsKey('jam_buka')
+                                            ? item['jam_buka']
+                                            : '08:00 - 18:00',
+                                        'deskripsi': item
+                                                .containsKey('deskripsi')
+                                            ? item['deskripsi']
+                                            : 'Nikmati keindahan alam dan pengalaman tak terlupakan di ${item['name']}.',
+                                        'distance': item.containsKey('distance')
+                                            ? item['distance']
+                                            : '',
+                                      },
+                                    ),
                                     transitionsBuilder: (_, anim, __, child) =>
                                         FadeTransition(
                                             opacity: anim, child: child),
@@ -1888,10 +1964,13 @@ class _FullWidthDestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    final cardHeight = (width * 0.55).clamp(190.0, 240.0);
+
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        height: 220,
+        height: cardHeight,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -1909,7 +1988,10 @@ class _FullWidthDestCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, _bgDeep.withValues(alpha: 0.85)],
+                  colors: [
+                    Colors.transparent,
+                    _bgDeep.withOpacity(0.85),
+                  ],
                   stops: const [0.35, 1.0],
                 ),
               ),
@@ -1921,15 +2003,18 @@ class _FullWidthDestCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: _bgDeep.withValues(alpha: 0.55),
+                  color: _bgDeep.withOpacity(0.55),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: _cardBorder, width: 1),
                 ),
-                child: Text(item['category'] as String,
-                    style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: _emerald)),
+                child: Text(
+                  item['category'] as String,
+                  style: GoogleFonts.poppins(
+                    fontSize: (width * 0.027).clamp(10.0, 12.0),
+                    fontWeight: FontWeight.w600,
+                    color: _emerald,
+                  ),
+                ),
               ),
             ),
             Positioned(
@@ -1939,13 +2024,15 @@ class _FullWidthDestCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                    color: _emerald,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                          color: _emerald.withValues(alpha: 0.4),
-                          blurRadius: 10)
-                    ]),
+                  color: _emerald,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: _emerald.withOpacity(0.4),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
                 child: Icon(Icons.arrow_forward_ios_rounded,
                     size: 16, color: _bgDeep),
               ),
@@ -1958,14 +2045,17 @@ class _FullWidthDestCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(item['name'] as String,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          height: 1.2)),
+                  Text(
+                    item['name'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: (width * 0.052).clamp(18.0, 24.0),
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      height: 1.2,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
@@ -1973,11 +2063,15 @@ class _FullWidthDestCard extends StatelessWidget {
                           size: 13, color: _textMuted),
                       const SizedBox(width: 3),
                       Expanded(
-                        child: Text(item['location'] as String,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
-                                fontSize: 12, color: _textMuted)),
+                        child: Text(
+                          item['location'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: (width * 0.028).clamp(10.0, 13.0),
+                            color: _textMuted,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1986,21 +2080,29 @@ class _FullWidthDestCard extends StatelessWidget {
                     children: [
                       const Icon(Icons.star_rounded, size: 15, color: _gold),
                       const SizedBox(width: 3),
-                      Text(item['rating'].toString(),
-                          style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white)),
+                      Text(
+                        item['rating'].toString(),
+                        style: GoogleFonts.poppins(
+                          fontSize: (width * 0.031).clamp(11.0, 14.0),
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       Container(
-                          width: 4,
-                          height: 4,
-                          decoration: const BoxDecoration(
-                              color: _textDim, shape: BoxShape.circle)),
+                        width: 4,
+                        height: 4,
+                        decoration: const BoxDecoration(
+                            color: _textDim, shape: BoxShape.circle),
+                      ),
                       const SizedBox(width: 8),
-                      Text(item['distance'] as String,
-                          style: GoogleFonts.poppins(
-                              fontSize: 12, color: _textMuted)),
+                      Text(
+                        item['distance'] as String,
+                        style: GoogleFonts.poppins(
+                          fontSize: (width * 0.028).clamp(10.0, 13.0),
+                          color: _textMuted,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -2013,287 +2115,7 @@ class _FullWidthDestCard extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════
-// DESTINATION DETAIL PAGE
-// ═══════════════════════════════════════════════════════════════
-class _DestinationDetailPage extends StatelessWidget {
-  final Map<String, dynamic> item;
-  const _DestinationDetailPage({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top;
-    final botPad = MediaQuery.of(context).padding.bottom;
-
-    return Scaffold(
-      backgroundColor: _bgDeep,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // ── GAMBAR FULL LAYAR ──────────────────────────────
-          Image.asset(
-            item['image'] as String,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            errorBuilder: (_, __, ___) => Container(
-              color: _bgLight,
-              child: const Center(
-                child: Icon(Icons.landscape_rounded,
-                    color: Colors.white38, size: 100),
-              ),
-            ),
-          ),
-
-          // ── GRADIENT OVERLAY ──────────────────────────────
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.transparent,
-                  Color(0xCC011412),
-                  Color(0xF5021E1C),
-                ],
-                stops: [0.0, 0.35, 0.65, 1.0],
-              ),
-            ),
-          ),
-
-          // ── TOMBOL BACK & MORE — OVERLAY DI ATAS ──────────
-          Positioned(
-            top: topPad + 12,
-            left: 20,
-            right: 20,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                GestureDetector(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: _bgDeep.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _cardBorder, width: 1),
-                    ),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded,
-                        size: 18, color: Colors.white),
-                  ),
-                ),
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: _bgDeep.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _cardBorder, width: 1),
-                  ),
-                  child: const Icon(Icons.more_vert_rounded,
-                      size: 20, color: Colors.white),
-                ),
-              ],
-            ),
-          ),
-
-          // ── INFO PANEL BAWAH ──────────────────────────────
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(22, 22, 22, 24 + botPad),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    item['name'] as String,
-                    style: GoogleFonts.poppins(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_rounded,
-                          size: 14, color: _gold),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          '${item['location']}${item['distance'] != null ? ' (${item['distance']})' : ''}',
-                          style: GoogleFonts.poppins(
-                              fontSize: 13, color: _textMuted),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.star_rounded, size: 14, color: _gold),
-                      const SizedBox(width: 4),
-                      Text(item['rating'].toString(),
-                          style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white)),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.access_time_rounded,
-                          size: 14, color: _textDim),
-                      const SizedBox(width: 4),
-                      Text(
-                        item.containsKey('jam_buka')
-                            ? item['jam_buka'] as String
-                            : '08:00–18:00',
-                        style:
-                            GoogleFonts.poppins(fontSize: 13, color: _textDim),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 80,
-                        height: 28,
-                        child: Stack(
-                          children: List.generate(3, (i) {
-                            final colors = [
-                              _emerald,
-                              _gold,
-                              const Color(0xFF6C63FF)
-                            ];
-                            return Positioned(
-                              left: i * 20.0,
-                              child: Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  color: colors[i],
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: _bgDeep, width: 2),
-                                ),
-                                child: const Icon(Icons.person,
-                                    size: 14, color: Colors.white),
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text('199+ people adventure',
-                          style: GoogleFonts.poppins(
-                              fontSize: 12, color: _textDim)),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    item.containsKey('deskripsi')
-                        ? item['deskripsi'] as String
-                        : 'Nikmati keindahan alam dan pengalaman tak terlupakan di ${item['name']}. Destinasi ini menawarkan pemandangan memukau yang cocok untuk semua wisatawan.',
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: _textDim,
-                      height: 1.55,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => DesaDetailScreen(
-                                  desaId: item['id'].toString(),
-                                  desaData: {
-                                    'nama': item['name'],
-                                    'lokasi': item['location'],
-                                    'harga_tiket': item['price'],
-                                    'rating': item['rating'],
-                                    'image_url': item['image'],
-                                    'deskripsi': item.containsKey('deskripsi')
-                                        ? item['deskripsi']
-                                        : 'Nikmati pemandangan di ${item['name']}.',
-                                    'jam_buka': '08:00 - 18:00',
-                                  },
-                                ),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            height: 54,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                  colors: [_emerald, _emeraldBright]),
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _emerald.withValues(alpha: 0.40),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.map_rounded,
-                                      color: _bgDeep, size: 18),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'See On The Map',
-                                    style: GoogleFonts.poppins(
-                                      fontWeight: FontWeight.w700,
-                                      color: _bgDeep,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      GestureDetector(
-                        onTap: () => Navigator.of(context).pop(),
-                        child: Container(
-                          width: 54,
-                          height: 54,
-                          decoration: BoxDecoration(
-                            color: _card.withValues(alpha: 0.80),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: _cardBorder, width: 1.5),
-                          ),
-                          child: const Icon(
-                            Icons.calendar_month_rounded,
-                            color: _emerald,
-                            size: 22,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── STAT ITEM ────────────────────────────────────────────────
+// ─── STAT ITEM ─────────────────────────────────────────────────
 class _StatItem extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -2319,14 +2141,10 @@ class _StatItem extends StatelessWidget {
   }
 }
 
-// ─── VERTICAL DIVIDER ────────────────────────────────────────
-class _VerticalDivider extends StatelessWidget {
+// ─── VERTICAL DIVIDER ──────────────────────────────────────────
+class _VertDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 36,
-      color: _cardBorder,
-    );
+    return Container(width: 1, height: 36, color: _cardBorder);
   }
 }

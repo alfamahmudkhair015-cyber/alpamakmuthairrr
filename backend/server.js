@@ -3,13 +3,31 @@ const sqlite3 = require("sqlite3").verbose();
 const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+require("dotenv").config();
 const multer = require("multer");
 const { v4: uuidv4 } = require("uuid");
 const path = require("path");
 const fs = require("fs");
 
+// Firebase Admin (for verifying Firebase Auth ID tokens)
+const admin = require("firebase-admin");
+
+// Init Firebase Admin SDK
+// Set GOOGLE_APPLICATION_CREDENTIALS env to point to your service account json.
+// Example: set GOOGLE_APPLICATION_CREDENTIALS=./service-account.json
+if (!admin.apps.length) {
+  admin.initializeApp({
+    credential: admin.credential.applicationDefault(),
+  });
+}
+
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
+const JWT_SECRET = process.env.JWT_SECRET || "desa_wisata_secret_key_2024";
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
+const ADMIN_SECRET = process.env.ADMIN_SECRET || "admin_secret_demo_2026";
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@desago.com";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Admin123456";
 
 // Middleware
 app.use(cors());
@@ -58,10 +76,6 @@ const dbAll = (sql, params = []) => {
     });
   });
 };
-
-// JWT Secret Key
-const JWT_SECRET = "desa_wisata_secret_key_2024";
-const JWT_EXPIRES_IN = "7d";
 
 // Multer Configuration for File Upload
 const storage = multer.diskStorage({
@@ -126,6 +140,141 @@ const isAdmin = async (req, res, next) => {
 
 // ==================== AUTHENTICATION APIs ====================
 
+// Helper: get id token and verify with Firebase
+const verifyFirebaseIdToken = async (idToken) => {
+  const decoded = await admin.auth().verifyIdToken(idToken);
+
+  return {
+    uid: decoded.uid,
+    email: decoded.email ?? null,
+    name: decoded.name ?? null,
+    photoUrl: decoded.picture ?? null,
+  };
+};
+
+const normalizeEmail = (email) => (email ?? "").trim().toLowerCase();
+
+const upsertSocialUser = async ({ provider, uid, email, name, photoUrl }) => {
+  const safeEmail = normalizeEmail(email);
+  if (!safeEmail) {
+    throw new Error("Email is required for social login");
+  }
+
+  const providerColumn = provider === "google" ? "google_uid" : "facebook_uid";
+
+  // Try find by provider uid first
+  const existingByProvider = await dbGet(`SELECT id, name, email, phone, role, photo_url FROM users WHERE ${providerColumn} = ?`, [uid]);
+
+  if (existingByProvider) {
+    // Update basic profile fields
+    await dbRun(`UPDATE users SET name = COALESCE(?, name), photo_url = COALESCE(?, photo_url), email = ? WHERE id = ?`, [name, photoUrl, safeEmail, existingByProvider.id]);
+
+    return existingByProvider;
+  }
+
+  // Otherwise find by email
+  const existingByEmail = await dbGet(`SELECT id, name, email, phone, role, photo_url FROM users WHERE email = ?`, [safeEmail]);
+
+  if (existingByEmail) {
+    await dbRun(`UPDATE users SET ${providerColumn} = ?, name = COALESCE(?, name), photo_url = COALESCE(?, photo_url) WHERE id = ?`, [uid, name, photoUrl, existingByEmail.id]);
+
+    return existingByEmail;
+  }
+
+  // Create new user
+  const userId = uuidv4();
+  const randomPasswordHash = await bcrypt.hash(uuidv4(), 10);
+
+  await dbRun(
+    `INSERT INTO users (id, name, email, phone, password, role, photo_url, ${providerColumn})
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [userId, name ?? "Social User", safeEmail, "", randomPasswordHash, "user", photoUrl, uid],
+  );
+
+  // Fetch inserted user data
+  const created = await dbGet(`SELECT id, name, email, phone, role, photo_url FROM users WHERE id = ?`, [userId]);
+
+  return created;
+};
+
+app.post("/api/auth/social/google", async (req, res) => {
+  try {
+    const { idToken } = req.body;
+    if (!idToken) {
+      return res.status(400).json({ success: false, message: "idToken is required" });
+    }
+
+    const decoded = await verifyFirebaseIdToken(idToken);
+    const { uid, email, name, photoUrl } = decoded;
+
+    const user = await upsertSocialUser({
+      provider: "google",
+      uid,
+      email,
+      name,
+      photoUrl,
+    });
+
+    const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+
+    res.json({
+      success: true,
+      message: "Login successful",
+      data: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        photo_url: user.photo_url,
+        token,
+      },
+    });
+  } catch (e) {
+    console.error("Social google login error:", e);
+    res.status(401).json({ success: false, message: e.message ?? "Social login failed" });
+  }
+});
+
+app.post("/api/auth/social/facebook", async (req, res) => {
+  try {
+    const { idToken } = req.body;
+    if (!idToken) {
+      return res.status(400).json({ success: false, message: "idToken is required" });
+    }
+
+    const decoded = await verifyFirebaseIdToken(idToken);
+    const { uid, email, name, photoUrl } = decoded;
+
+    const user = await upsertSocialUser({
+      provider: "facebook",
+      uid,
+      email,
+      name,
+      photoUrl,
+    });
+
+    const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+
+    res.json({
+      success: true,
+      message: "Login successful",
+      data: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        photo_url: user.photo_url,
+        token,
+      },
+    });
+  } catch (e) {
+    console.error("Social facebook login error:", e);
+    res.status(401).json({ success: false, message: e.message ?? "Social login failed" });
+  }
+});
+
 // Register
 app.post("/api/auth/register", async (req, res) => {
   try {
@@ -175,20 +324,67 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 
+// Admin Register (hidden flow, requires ADMIN_SECRET)
+app.post("/api/auth/admin/register", async (req, res) => {
+  try {
+    const { name, email, phone = "", password, secret } = req.body;
+
+    if (secret !== ADMIN_SECRET) {
+      return res.status(403).json({ success: false, message: "Admin registration is not allowed" });
+    }
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ success: false, message: "All fields are required" });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
+    }
+
+    const existingUser = await dbGet("SELECT id FROM users WHERE email = ?", [email]);
+    if (existingUser) {
+      return res.status(400).json({ success: false, message: "Email already registered" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const userId = uuidv4();
+    await dbRun("INSERT INTO users (id, name, email, phone, password, role) VALUES (?, ?, ?, ?, ?, ?)", [userId, name, email, phone, hashedPassword, "admin"]);
+
+    const token = jwt.sign({ id: userId, email, role: "admin" }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+
+    res.status(201).json({
+      success: true,
+      message: "Admin account created successfully",
+      data: {
+        id: userId,
+        name,
+        email,
+        phone,
+        role: "admin",
+        token,
+      },
+    });
+  } catch (error) {
+    console.error("Admin register error:", error);
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+});
+
 // Login
 app.post("/api/auth/login", async (req, res) => {
   try {
     const { email, password } = req.body;
+    const loginIdentifier = (email ?? "").trim();
 
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: "Email and password are required" });
+    if (!loginIdentifier || !password) {
+      return res.status(400).json({ success: false, message: "Email/Nama pengguna dan password diperlukan" });
     }
 
-    // Get user
-    const user = await dbGet("SELECT id, name, email, phone, password, role, photo_url FROM users WHERE email = ?", [email]);
+    // Get user by email or username
+    const user = await dbGet("SELECT id, name, email, phone, password, role, photo_url FROM users WHERE email = ? OR name = ?", [loginIdentifier, loginIdentifier]);
 
     if (!user) {
-      return res.status(401).json({ success: false, message: "Invalid email or password" });
+      return res.status(401).json({ success: false, message: "Email/Nama pengguna atau password salah" });
     }
 
     // Verify password
@@ -755,6 +951,8 @@ const initDatabase = async () => {
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
                 email TEXT UNIQUE NOT NULL,
+                google_uid TEXT,
+                facebook_uid TEXT,
                 phone TEXT,
                 password TEXT NOT NULL,
                 role TEXT DEFAULT 'user',
@@ -851,13 +1049,13 @@ const initDatabase = async () => {
     console.log("Database tables created successfully");
 
     // Create default admin if not exists
-    const adminCheck = await dbGet('SELECT id FROM users WHERE email = "admin@desago.com"');
+    const adminCheck = await dbGet("SELECT id FROM users WHERE email = ?", [ADMIN_EMAIL]);
 
     if (!adminCheck) {
       const adminId = uuidv4();
-      const hashedPassword = await bcrypt.hash("Admin123456", 10);
-      await dbRun("INSERT INTO users (id, name, email, phone, password, role) VALUES (?, ?, ?, ?, ?, ?)", [adminId, "Administrator", "admin@desago.com", "081234567890", hashedPassword, "admin"]);
-      console.log("Default admin created: admin@desago.com / Admin123456");
+      const hashedPassword = await bcrypt.hash(ADMIN_PASSWORD, 10);
+      await dbRun("INSERT INTO users (id, name, email, phone, password, role) VALUES (?, ?, ?, ?, ?, ?)", [adminId, "Administrator", ADMIN_EMAIL, "081234567890", hashedPassword, "admin"]);
+      console.log(`Default admin created: ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
     }
   } catch (error) {
     console.error("Database initialization error:", error);
@@ -866,28 +1064,14 @@ const initDatabase = async () => {
 
 // ==================== START SERVER ====================
 
-const startServer = async () => {
-  try {
-    await initDatabase();
-    const { seedData } = require("./seed");
-    await seedData(dbRun, dbGet, uuidv4);
+initDatabase().then(async () => {
+  const { seedData } = require("./seed");
+  await seedData(dbRun, dbGet, uuidv4);
 
-    const server = app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
-      console.log(`API Base URL: http://localhost:${PORT}/api`);
-    });
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on port ${PORT}`);
+    console.log(`API Base URL: http://10.10.30.67:${PORT}/api`);
+  });
+});
 
-    server.on("error", (error) => {
-      if (error.code === "EADDRINUSE") {
-        console.error(`Port ${PORT} is already in use. Please stop the running process or choose another port.`);
-        process.exit(1);
-      }
-      throw error;
-    });
-  } catch (error) {
-    console.error("Failed to start server:", error);
-    process.exit(1);
-  }
-};
 
-startServer();

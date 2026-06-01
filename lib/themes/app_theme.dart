@@ -20,28 +20,28 @@ class AppTheme {
         error: AppColors.error,
         onError: AppColors.white,
       ),
-      textTheme: GoogleFonts.poppinsTextTheme(base.textTheme).copyWith(
-        displayLarge: GoogleFonts.poppins(
+      textTheme: GoogleFonts.interTextTheme(base.textTheme).copyWith(
+        displayLarge: GoogleFonts.inter(
             fontSize: 48, fontWeight: FontWeight.w700, color: AppColors.black),
-        displayMedium: GoogleFonts.poppins(
+        displayMedium: GoogleFonts.inter(
             fontSize: 36, fontWeight: FontWeight.w700, color: AppColors.black),
-        displaySmall: GoogleFonts.poppins(
+        displaySmall: GoogleFonts.inter(
             fontSize: 28, fontWeight: FontWeight.w700, color: AppColors.black),
-        headlineMedium: GoogleFonts.poppins(
+        headlineMedium: GoogleFonts.inter(
             fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.black),
-        headlineSmall: GoogleFonts.poppins(
+        headlineSmall: GoogleFonts.inter(
             fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.black),
-        titleLarge: GoogleFonts.poppins(
+        titleLarge: GoogleFonts.inter(
             fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.black),
-        titleMedium: GoogleFonts.poppins(
+        titleMedium: GoogleFonts.inter(
             fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.black),
-        bodyLarge: GoogleFonts.poppins(
+        bodyLarge: GoogleFonts.inter(
             fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.black),
-        bodyMedium: GoogleFonts.poppins(
+        bodyMedium: GoogleFonts.inter(
             fontSize: 14,
             fontWeight: FontWeight.w400,
             color: AppColors.darkGrey),
-        labelLarge: GoogleFonts.poppins(
+        labelLarge: GoogleFonts.inter(
             fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.grey),
       ),
       appBarTheme: const AppBarTheme(
@@ -59,7 +59,7 @@ class AppTheme {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           elevation: 0,
           minimumSize: const Size(double.infinity, 54),
-          textStyle: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -70,13 +70,13 @@ class AppTheme {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           minimumSize: const Size(double.infinity, 54),
-          textStyle: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
-          textStyle: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

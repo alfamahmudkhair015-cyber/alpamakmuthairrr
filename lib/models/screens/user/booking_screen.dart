@@ -81,9 +81,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
     final bookingService = BookingService();
     final bookingId = await bookingService.createBooking(
-      userId: userId,
       desaId: widget.desaId,
-      desaNama: widget.desaNama,
       tanggalKunjungan: _visitDate,
       jumlahTiket: _ticketCount,
       paket: _selectedPackage,
