@@ -40,7 +40,7 @@ class UserModel {
       email: map['email'] ?? '',
       name: map['name'] ?? '',
       phone: map['phone'] ?? '',
-      role: map['role'] ?? 'user',
+      role: (map['role'] ?? 'user').toString().trim().toLowerCase(),
       createdAt: map['createdAt'] != null
           ? DateTime.parse(map['createdAt'])
           : DateTime.now(),
@@ -56,7 +56,7 @@ class UserModel {
       email: json['email'] ?? '',
       name: json['name'] ?? '',
       phone: json['phone'] ?? '',
-      role: json['role'] ?? 'user',
+      role: (json['role'] ?? 'user').toString().trim().toLowerCase(),
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])
           : DateTime.now(),

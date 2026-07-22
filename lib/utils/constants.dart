@@ -1,5 +1,5 @@
 // API Configuration
-const String apiBaseUrl = 'http://localhost:3000/api';
+const String apiBaseUrl = 'http://192.168.160.150:3000/api';
 // For real device or emulator, change to your machine IP:
 // const String apiBaseUrl = 'http://192.168.1.100:3000/api';
 
@@ -27,8 +27,13 @@ const String roleAdmin = 'admin';
 const String roleUser = 'user';
 const String roleOperator = 'operator';
 
+// Development-only admin registration code.
+// For production, create/promote admins from a trusted backend or Firebase Console.
+const String adminRegistrationCode = 'ARUNIKA-ADMIN-2026';
+
 // Booking Status
 const String bookingStatusPending = 'pending';
+const String bookingStatusProcessing = 'processing';
 const String bookingStatusConfirmed = 'confirmed';
 const String bookingStatusCompleted = 'completed';
 const String bookingStatusCancelled = 'cancelled';

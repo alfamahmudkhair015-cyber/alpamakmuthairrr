@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "162467083537",
+    "project_id": "desawisata-alfa",
+    "storage_bucket": "desawisata-alfa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:162467083537:android:8145de60086778718548b0",
+        "android_client_info": {
+          "package_name": "com.example.desa_wisata"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "162467083537-f8a1dde1qjfo7qlvr545vfctt8f9953s.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAuKItQ9RwkPkLOwoWt4WI2hi__LfY8koc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "162467083537-f8a1dde1qjfo7qlvr545vfctt8f9953s.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "162467083537-emspmbl3oc53cu9piibuedbbnks0vc6o.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.desaWisata"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

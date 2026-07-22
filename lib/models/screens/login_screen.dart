@@ -1,9 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:desa_wisata/services/auth_service.dart';
+import 'package:desa_wisata/utils/animations.dart';
 import 'admin/admin_home_screen.dart';
 import 'user/user_home_screen.dart';
 import 'register_screen.dart';
@@ -22,45 +22,55 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
 
   Future<void> _login() async {
-    if (emailController.text.isEmpty || passwordController.text.isEmpty) {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Mohon isi email dan kata sandi')),
       );
       return;
     }
 
+    if (!RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+").hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Mohon masukkan alamat email yang valid')),
+      );
+      return;
+    }
+
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     setState(() => _isLoading = true);
 
     try {
       final authService = Provider.of<AuthService>(context, listen: false);
       final result = await authService.login(
-        emailController.text.trim(),
-        passwordController.text,
+        email,
+        password,
       );
 
       if (!mounted) return;
 
       if (result['success']) {
-        final role = result['role'];
+        final role = result['role']?.toString().trim().toLowerCase() ?? 'user';
         if (role == 'admin') {
-          Navigator.pushReplacement(
-            context,
+          navigator.pushReplacement(
             MaterialPageRoute(builder: (_) => const AdminHomeScreen()),
           );
         } else {
-          Navigator.pushReplacement(
-            context,
+          navigator.pushReplacement(
             MaterialPageRoute(builder: (_) => const UserHomeScreen()),
           );
         }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
+        scaffoldMessenger.showSnackBar(
           SnackBar(content: Text(result['message'] ?? 'Login gagal')),
         );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      scaffoldMessenger.showSnackBar(
         const SnackBar(content: Text('Terjadi kesalahan. Silakan coba lagi.')),
       );
     } finally {
@@ -72,6 +82,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final isSmallPhone = size.width < 360;
+    final isPhone = size.width < 600;
+    final horizontalPadding = isPhone ? 18.0 : 22.0;
+    final logoWidth = isPhone ? size.width * 0.45 : 250.0;
+    final titleFontSize = isSmallPhone ? 28.0 : 32.0;
+    final buttonFontSize = isSmallPhone ? 18.0 : 22.0;
+    final bodyFontSize = isSmallPhone ? 12.0 : 14.0;
+    final socialButtonHeight = isSmallPhone ? 48.0 : 54.0;
+    final inputVerticalPadding = isSmallPhone ? 14.0 : 18.0;
+
     return Scaffold(
       body: Stack(
         children: [
@@ -91,8 +112,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withOpacity(0.15),
-                    const Color(0xFF002B27).withOpacity(0.88),
+                    Colors.black.withValues(alpha: 0.15),
+                    const Color(0xFF002B27).withValues(alpha: 0.88),
                     const Color(0xFF001C18),
                   ],
                 ),
@@ -104,240 +125,361 @@ class _LoginScreenState extends State<LoginScreen> {
           SafeArea(
             child: Center(
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
+                padding: EdgeInsets.symmetric(
+                  horizontal: horizontalPadding,
                 ),
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
                       /// LOGO
-                      Image.asset(
-                        'assets/images/Logo/Logo.png',
-                        width: 170,
+                      ScaleInAnimation(
+                        duration: const Duration(milliseconds: 600),
+                        child: Image.asset(
+                          'assets/images/Logo/Logo.png',
+                          width: logoWidth,
+                        ),
                       ),
 
                       /// TITLE
-                      Text(
-                        'Selamat Datang',
-                        style: GoogleFonts.satisfy(
-                          color: Colors.white,
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
+                      SlideInAnimation(
+                        begin: const Offset(0, -0.5),
+                        duration: const Duration(milliseconds: 700),
+                        child: Text(
+                          'Selamat Datang',
+                          style: GoogleFonts.satisfy(
+                            color: Colors.white,
+                            fontSize: titleFontSize,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
 
-                      RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'di ',
-                              style: GoogleFonts.satisfy(
-                                color: Colors.white,
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            TextSpan(
-                              text: 'ARUNIKA',
-                              style: GoogleFonts.satisfy(
-                                color: const Color(
-                                  0xFFFFB629,
+                      SlideInAnimation(
+                        begin: const Offset(0, -0.5),
+                        duration: const Duration(milliseconds: 800),
+                        child: RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: 'di ',
+                                style: GoogleFonts.satisfy(
+                                  color: Colors.white,
+                                  fontSize: titleFontSize,
+                                  fontWeight: FontWeight.bold,
                                 ),
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
                               ),
-                            ),
-                          ],
+                              TextSpan(
+                                text: 'ARUNIKA',
+                                style: GoogleFonts.satisfy(
+                                  color: const Color(
+                                    0xFFFFB629,
+                                  ),
+                                  fontSize: titleFontSize,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
 
-                      const SizedBox(height: 12),
+                      SizedBox(height: isSmallPhone ? 10 : 12),
 
                       /// EMAIL
-                      buildTextField(
-                        controller: emailController,
-                        hint: 'Nama Pengguna atau Email',
-                        icon: Icons.person,
+                      SlideInAnimation(
+                        begin: const Offset(-1, 0),
+                        duration: const Duration(milliseconds: 800),
+                        child: buildTextField(
+                          controller: emailController,
+                          hint: 'Email',
+                          icon: Icons.person,
+                          keyboardType: TextInputType.emailAddress,
+                          verticalPadding: inputVerticalPadding,
+                        ),
                       ),
 
                       const SizedBox(height: 18),
 
                       /// PASSWORD
-                      buildTextField(
-                        controller: passwordController,
-                        hint: 'Kata Sandi',
-                        icon: Icons.lock,
-                        isPassword: true,
+                      SlideInAnimation(
+                        begin: const Offset(-1, 0),
+                        duration: const Duration(milliseconds: 900),
+                        child: buildTextField(
+                          controller: passwordController,
+                          hint: 'Kata Sandi',
+                          icon: Icons.lock,
+                          isPassword: true,
+                          verticalPadding: inputVerticalPadding,
+                        ),
                       ),
 
                       const SizedBox(height: 10),
 
                       /// FORGOT PASSWORD
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          'Lupa Kata Sandi?',
-                          style: GoogleFonts.poppins(
-                            color: const Color(0xFF9BE53A),
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
+                      FadeInAnimation(
+                        duration: const Duration(milliseconds: 1000),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            'Lupa Kata Sandi?',
+                            style: GoogleFonts.poppins(
+                              color: const Color(0xFF9BE53A),
+                              fontWeight: FontWeight.w600,
+                              fontSize: bodyFontSize,
+                            ),
                           ),
                         ),
                       ),
 
-                      const SizedBox(height: 28),
+                      SizedBox(height: isSmallPhone ? 18 : 22),
 
                       /// LOGIN BUTTON
-                      Container(
-                        width: double.infinity,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(40),
-                          gradient: const LinearGradient(
-                            colors: [
-                              Color(0xFF95D93B),
-                              Color(0xFFFFB629),
+                      ScaleInAnimation(
+                        duration: const Duration(milliseconds: 700),
+                        child: Container(
+                          width: double.infinity,
+                          height: socialButtonHeight,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(40),
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFF95D93B),
+                                Color(0xFFFFB629),
+                              ],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF95D93B)
+                                    .withValues(alpha: 0.35),
+                                blurRadius: 20,
+                                offset: const Offset(0, 8),
+                              ),
                             ],
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF95D93B).withOpacity(
-                                0.35,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(
+                                40,
                               ),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
+                              onTap: _isLoading ? null : _login,
+                              child: Center(
+                                child: _isLoading
+                                    ? const SizedBox(
+                                        height: 24,
+                                        width: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                  Colors.white),
+                                        ),
+                                      )
+                                    : Text(
+                                        'MASUK',
+                                        style: GoogleFonts.poppins(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: buttonFontSize,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      SizedBox(height: isSmallPhone ? 18 : 25),
+
+                      /// REGISTER
+                      FadeInAnimation(
+                        duration: const Duration(milliseconds: 1100),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Belum punya akun? ',
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontSize: bodyFontSize,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const RegisterScreen(),
+                                  ),
+                                );
+                              },
+                              child: Text(
+                                'Daftar sekarang',
+                                style: GoogleFonts.poppins(
+                                  color: const Color(
+                                    0xFFFFB629,
+                                  ),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: bodyFontSize,
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(
-                              40,
+                      ),
+
+                      SizedBox(height: isSmallPhone ? 18 : 25),
+
+                      /// DIVIDER
+                      FadeInAnimation(
+                        duration: const Duration(milliseconds: 1000),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Divider(
+                                color: Colors.white.withValues(alpha: 0.2),
+                              ),
                             ),
-                            onTap: _isLoading ? null : _login,
-                            child: Center(
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      height: 24,
-                                      width: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                                Colors.white),
-                                      ),
-                                    )
-                                  : Text(
-                                      'MASUK',
-                                      style: GoogleFonts.poppins(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 22,
-                                      ),
-                                    ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: Text(
+                                'Atau masuk dengan',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white.withValues(alpha: 0.75),
+                                  fontSize: isSmallPhone ? 11 : 12,
+                                ),
+                              ),
                             ),
-                          ),
+                            Expanded(
+                              child: Divider(
+                                color: Colors.white.withValues(alpha: 0.2),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
 
-                      const SizedBox(height: 25),
-
-                      /// REGISTER
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Belum punya akun? ',
-                            style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontSize: 14,
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const RegisterScreen(),
-                                ),
-                              );
-                            },
-                            child: Text(
-                              'Daftar sekarang',
-                              style: GoogleFonts.poppins(
-                                color: const Color(
-                                  0xFFFFB629,
-                                ),
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 25),
-
-                      /// DIVIDER
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Divider(
-                              color: Colors.white.withOpacity(0.2),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                            ),
-                            child: Text(
-                              'Atau masuk dengan',
-                              style: GoogleFonts.poppins(
-                                color: Colors.white.withOpacity(0.75),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Divider(
-                              color: Colors.white.withOpacity(0.2),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 22),
+                      SizedBox(height: isSmallPhone ? 18 : 22),
 
                       /// SOCIAL BUTTONS
-                      Row(
-                        children: [
-                          Expanded(
-                            child: socialButton(
-                              icon: Image.asset(
-                                'assets/icons/g_logo.png',
-                                width: 24,
-                                height: 24,
+                      SlideInAnimation(
+                        begin: const Offset(0, 0.5),
+                        duration: const Duration(milliseconds: 1000),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: socialButton(
+                                height: socialButtonHeight,
+                                textSize: bodyFontSize,
+                                icon: Image.asset(
+                                  'assets/icons/g_logo.png',
+                                  width: 24,
+                                  height: 24,
+                                ),
+                                text: 'Google',
+                                bgColor: Colors.white,
+                                textColor: Colors.black87,
+                                onTap: () async {
+                                  final scaffoldMessenger =
+                                      ScaffoldMessenger.of(context);
+                                  final navigator = Navigator.of(context);
+                                  setState(() => _isLoading = true);
+                                  final authService = Provider.of<AuthService>(
+                                      context,
+                                      listen: false);
+                                  final result =
+                                      await authService.loginWithGoogle();
+                                  if (!mounted) return;
+                                  setState(() => _isLoading = false);
+
+                                  if (result['success'] == true) {
+                                    final role = result['role']
+                                            ?.toString()
+                                            .trim()
+                                            .toLowerCase() ??
+                                        'user';
+                                    if (role == 'admin') {
+                                      navigator.pushReplacement(
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const AdminHomeScreen()),
+                                      );
+                                    } else {
+                                      navigator.pushReplacement(
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const UserHomeScreen()),
+                                      );
+                                    }
+                                  } else {
+                                    scaffoldMessenger.showSnackBar(
+                                      SnackBar(
+                                          content: Text(result['message'] ??
+                                              'Login gagal')),
+                                    );
+                                  }
+                                },
                               ),
-                              text: 'Google',
-                              bgColor: Colors.white,
-                              textColor: Colors.black87,
                             ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: socialButton(
-                              icon: const FaIcon(
-                                FontAwesomeIcons.facebookF,
-                                color: Colors.white,
-                                size: 20,
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: socialButton(
+                                height: socialButtonHeight,
+                                textSize: bodyFontSize,
+                                icon: const FaIcon(
+                                  FontAwesomeIcons.facebookF,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                                text: 'Facebook',
+                                bgColor: const Color(0xFF1877F2),
+                                textColor: Colors.white,
+                                onTap: () async {
+                                  final scaffoldMessenger =
+                                      ScaffoldMessenger.of(context);
+                                  final navigator = Navigator.of(context);
+                                  setState(() => _isLoading = true);
+                                  final authService = Provider.of<AuthService>(
+                                      context,
+                                      listen: false);
+                                  final result =
+                                      await authService.loginWithFacebook();
+                                  if (!mounted) return;
+                                  setState(() => _isLoading = false);
+
+                                  if (result['success'] == true) {
+                                    final role = result['role']
+                                            ?.toString()
+                                            .trim()
+                                            .toLowerCase() ??
+                                        'user';
+                                    if (role == 'admin') {
+                                      navigator.pushReplacement(
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const AdminHomeScreen()),
+                                      );
+                                    } else {
+                                      navigator.pushReplacement(
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const UserHomeScreen()),
+                                      );
+                                    }
+                                  } else {
+                                    scaffoldMessenger.showSnackBar(
+                                      SnackBar(
+                                          content: Text(result['message'] ??
+                                              'Login gagal')),
+                                    );
+                                  }
+                                },
                               ),
-                              text: 'Facebook',
-                              bgColor: const Color(0xFF1877F2),
-                              textColor: Colors.white,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -355,13 +497,15 @@ class _LoginScreenState extends State<LoginScreen> {
     required String hint,
     required IconData icon,
     bool isPassword = false,
+    TextInputType keyboardType = TextInputType.text,
+    double verticalPadding = 18.0,
   }) {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF00FFB2).withOpacity(0.08),
+            color: const Color(0xFF00FFB2).withValues(alpha: 0.08),
             blurRadius: 18,
             spreadRadius: 1,
           ),
@@ -369,6 +513,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       child: TextField(
         controller: controller,
+        keyboardType: keyboardType,
         obscureText: isPassword ? obscurePassword : false,
         style: GoogleFonts.poppins(
           color: Colors.white,
@@ -376,7 +521,7 @@ class _LoginScreenState extends State<LoginScreen> {
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: GoogleFonts.poppins(
-            color: Colors.white.withOpacity(0.7),
+            color: Colors.white.withValues(alpha: 0.7),
           ),
           prefixIcon: Icon(
             icon,
@@ -398,7 +543,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 )
               : null,
           filled: true,
-          fillColor: const Color(0xFF00C9A7).withOpacity(0.08),
+          fillColor: const Color(0xFF00C9A7).withValues(alpha: 0.08),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(18),
             borderSide: BorderSide.none,
@@ -406,7 +551,7 @@ class _LoginScreenState extends State<LoginScreen> {
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(18),
             borderSide: BorderSide(
-              color: Colors.white.withOpacity(0.28),
+              color: Colors.white.withValues(alpha: 0.28),
             ),
           ),
           focusedBorder: OutlineInputBorder(
@@ -416,9 +561,9 @@ class _LoginScreenState extends State<LoginScreen> {
               width: 2,
             ),
           ),
-          contentPadding: const EdgeInsets.symmetric(
+          contentPadding: EdgeInsets.symmetric(
             horizontal: 18,
-            vertical: 18,
+            vertical: verticalPadding,
           ),
         ),
       ),
@@ -430,15 +575,18 @@ class _LoginScreenState extends State<LoginScreen> {
     required String text,
     required Color bgColor,
     required Color textColor,
+    required VoidCallback onTap,
+    double height = 54.0,
+    double textSize = 14.0,
   }) {
     return Container(
-      height: 54,
+      height: height,
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(40),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.12),
+            color: Colors.black.withValues(alpha: 0.12),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -448,7 +596,7 @@ class _LoginScreenState extends State<LoginScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(40),
-          onTap: () {},
+          onTap: onTap,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -459,6 +607,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: GoogleFonts.poppins(
                   color: textColor,
                   fontWeight: FontWeight.w600,
+                  fontSize: textSize,
                 ),
               ),
             ],

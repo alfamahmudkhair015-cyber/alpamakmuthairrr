@@ -13,8 +13,22 @@ const _td = Color(0xFF8FA7A0);
 Widget buildTopBar(BuildContext context, String title) {
   return SafeArea(
     bottom: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+    child: Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(28),
+          bottomRight: Radius.circular(28),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
       child: Row(children: [
         GestureDetector(
           onTap: () => Navigator.of(context).pop(),
@@ -22,18 +36,20 @@ Widget buildTopBar(BuildContext context, String title) {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: _emerald.withValues(alpha: 0.10),
+              color: const Color(0xFFF2F4F7),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _cb, width: 1),
+              border: Border.all(color: const Color(0xFFE7EAEE), width: 1),
             ),
             child: const Icon(Icons.arrow_back_ios_new_rounded,
-                color: _emerald, size: 17),
+                color: Color(0xFF1E2730), size: 17),
           ),
         ),
         const SizedBox(width: 14),
         Text(title,
             style: GoogleFonts.poppins(
-                fontSize: 18, fontWeight: FontWeight.w800, color: _tp)),
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF1E2730))),
       ]),
     ),
   );

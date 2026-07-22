@@ -5,12 +5,12 @@ import 'profile_helpers.dart';
 const _bgDeep = Color(0xFF021E1C);
 const _bgMid = Color(0xFF03312C);
 const _bgLight = Color(0xFF06463E);
-const _card = Color(0xFF0B3B35);
-const _cb = Color(0x2E5ED39A);
-const _emerald = Color(0xFF5ED39A);
+const _card = Color(0xFFFFFFFF);
+const _cb = Color(0xFFE5E7EB);
+const _emerald = Color(0xFF0284C7);
 const _gold = Color(0xFFFFC857);
-const _tp = Color(0xFFFFFFFF);
-const _td = Color(0xFF8FA7A0);
+const _tp = Color(0xFF191C1E);
+const _td = Color(0xFF6D797C);
 const _tm = Color(0xFFC6D2CE);
 const _blue = Color(0xFF38BDF8);
 
@@ -99,37 +99,27 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgDeep,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_bgMid, _bgDeep, Color(0xFF011412)],
-            stops: [0.0, 0.45, 1.0],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              buildTopBar(context, 'Notifikasi'),
-              Expanded(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      buildSectionLabel('Pengaturan Notifikasi'),
-                      _buildToggles(),
-                      buildSectionLabel('Notifikasi Terbaru'),
-                      ..._notifs.map((n) => _buildNotifTile(n)),
-                      const SizedBox(height: 100),
-                    ],
-                  ),
+      backgroundColor: const Color(0xFFF7F9FB),
+      body: SafeArea(
+        child: Column(
+          children: [
+            buildTopBar(context, 'Notifikasi'),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    buildSectionLabel('Pengaturan Notifikasi'),
+                    _buildToggles(),
+                    buildSectionLabel('Notifikasi Terbaru'),
+                    ..._notifs.map((n) => _buildNotifTile(n)),
+                    const SizedBox(height: 100),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -143,6 +133,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           color: _card,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: _cb, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            )
+          ],
         ),
         child: Column(
           children: List.generate(_toggles.length, (i) {
@@ -176,7 +173,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         width: 46,
                         height: 26,
                         decoration: BoxDecoration(
-                          color: t.enabled ? _emerald : _bgLight,
+                          color: t.enabled ? _emerald : const Color(0xFFE5E7EB),
                           borderRadius: BorderRadius.circular(13),
                         ),
                         child: AnimatedAlign(
@@ -220,11 +217,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: n.isRead ? _card : _card,
+            color: _card,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-                color: n.isRead ? _cb : n.dotColor.withValues(alpha: 0.35),
+                color: n.isRead ? _cb : n.dotColor.withValues(alpha: 0.2),
                 width: n.isRead ? 1 : 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              )
+            ],
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

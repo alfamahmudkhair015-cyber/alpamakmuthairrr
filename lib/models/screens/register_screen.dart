@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/auth_service.dart';
+import '../../utils/constants.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -23,9 +24,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   final _confirmPasswordController = TextEditingController();
 
+  final _adminCodeController = TextEditingController();
+
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _agreeTerms = false;
+  bool _registerAsAdmin = false;
   bool _isLoading = false;
 
   @override
@@ -34,6 +38,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _adminCodeController.dispose();
     super.dispose();
   }
 
@@ -85,6 +90,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
+    if (_registerAsAdmin && _adminCodeController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Mohon isi kode admin',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
@@ -99,15 +115,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
         name: _usernameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
+        role: _registerAsAdmin ? roleAdmin : roleUser,
+        adminCode: _adminCodeController.text.trim(),
       );
 
       if (!mounted) return;
 
       if (result['success']) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Pendaftaran berhasil! Silakan login.',
+              _registerAsAdmin
+                  ? 'Pendaftaran admin berhasil! Silakan login.'
+                  : 'Pendaftaran berhasil! Silakan login.',
             ),
           ),
         );
@@ -158,6 +178,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final isSmallPhone = size.width < 360;
+    final isPhone = size.width < 600;
+    final horizontalPadding = isPhone ? 16.0 : 18.0;
+    final verticalPadding = isSmallPhone ? 8.0 : 10.0;
+    final logoWidth = isPhone ? size.width * 0.3 : 140.0;
+    final titleFontSize = isSmallPhone ? 16.0 : 18.0;
+    final subtitleFontSize = isSmallPhone ? 24.0 : 30.0;
+    final fieldSpacing = isSmallPhone ? 12.0 : 14.0;
+    final formPadding = isSmallPhone ? 14.0 : 18.0;
+    final fieldVerticalPadding = isSmallPhone ? 14.0 : 16.0;
+    final buttonHeight = isSmallPhone ? 50.0 : 56.0;
+    final buttonFontSize = isSmallPhone ? 20.0 : 22.0;
+    final labelFontSize = isSmallPhone ? 13.0 : 14.0;
+
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: Stack(
@@ -194,9 +229,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
           /// CONTENT
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 10,
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: verticalPadding,
               ),
               child: Column(
                 children: [
@@ -204,8 +239,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Container(
-                      width: 42,
-                      height: 42,
+                      width: isSmallPhone ? 38 : 42,
+                      height: isSmallPhone ? 38 : 42,
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(
                           0.9,
@@ -228,7 +263,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   /// LOGO
                   Image.asset(
                     'assets/images/Logo/Logo.png',
-                    width: 140,
+                    width: logoWidth,
                   ),
 
                   /// TITLE
@@ -236,7 +271,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     'Gabung dan Jelajahi',
                     style: GoogleFonts.satisfy(
                       color: Colors.white,
-                      fontSize: 18,
+                      fontSize: titleFontSize,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -247,7 +282,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       color: const Color(
                         0xFFFFB629,
                       ),
-                      fontSize: 30,
+                      fontSize: subtitleFontSize,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -258,14 +293,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                   /// FORM AND BOTTOM IN ONE SCREEN
                   Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                         /// FORM
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(
-                            18,
+                          padding: EdgeInsets.all(
+                            formPadding,
                           ),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(
@@ -307,26 +343,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     controller: _usernameController,
                                     hint: 'Nama Pengguna',
                                     icon: Icons.person,
+                                    verticalPadding: fieldVerticalPadding,
                                   ),
-                                  const SizedBox(
-                                    height: 14,
+                                  SizedBox(
+                                    height: fieldSpacing,
                                   ),
                                   buildTextField(
                                     controller: _emailController,
                                     hint: 'Email',
                                     icon: Icons.email,
+                                    verticalPadding: fieldVerticalPadding,
                                   ),
-                                  const SizedBox(
-                                    height: 12,
+                                  SizedBox(
+                                    height: fieldSpacing,
                                   ),
                                   buildTextField(
                                     controller: _passwordController,
                                     hint: 'Kata Sandi',
                                     icon: Icons.lock,
                                     isPassword: true,
+                                    verticalPadding: fieldVerticalPadding,
                                   ),
-                                  const SizedBox(
-                                    height: 12,
+                                  SizedBox(
+                                    height: fieldSpacing,
                                   ),
                                   buildTextField(
                                     controller: _confirmPasswordController,
@@ -334,9 +373,46 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     icon: Icons.lock,
                                     isPassword: true,
                                     isConfirm: true,
+                                    verticalPadding: fieldVerticalPadding,
                                   ),
-                                  const SizedBox(
-                                    height: 8,
+                                  SizedBox(
+                                    height: isSmallPhone ? 6 : 8,
+                                  ),
+                                  SwitchListTile(
+                                    value: _registerAsAdmin,
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _registerAsAdmin = value;
+                                        if (!value) {
+                                          _adminCodeController.clear();
+                                        }
+                                      });
+                                    },
+                                    contentPadding: EdgeInsets.zero,
+                                    dense: true,
+                                    activeColor: const Color(0xFFFFB629),
+                                    title: Text(
+                                      'Daftar sebagai admin',
+                                      style: GoogleFonts.poppins(
+                                        color: Colors.black87,
+                                        fontSize: labelFontSize,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  if (_registerAsAdmin) ...[
+                                    SizedBox(
+                                      height: fieldSpacing,
+                                    ),
+                                    buildTextField(
+                                      controller: _adminCodeController,
+                                      hint: 'Kode Admin',
+                                      icon: Icons.admin_panel_settings,
+                                      verticalPadding: fieldVerticalPadding,
+                                    ),
+                                  ],
+                                  SizedBox(
+                                    height: isSmallPhone ? 6 : 8,
                                   ),
 
                                   /// CHECKBOX
@@ -364,7 +440,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                 text: 'Saya menyetujui ',
                                                 style: GoogleFonts.poppins(
                                                   color: Colors.black87,
-                                                  fontSize: 12,
+                                                  fontSize: labelFontSize,
                                                 ),
                                               ),
                                               TextSpan(
@@ -374,7 +450,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                     0xFFFFB629,
                                                   ),
                                                   fontWeight: FontWeight.bold,
-                                                  fontSize: 12,
+                                                  fontSize: labelFontSize,
                                                 ),
                                               ),
                                             ],
@@ -383,14 +459,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(
-                                    height: 12,
+                                  SizedBox(
+                                    height: fieldSpacing,
                                   ),
 
                                   /// BUTTON
                                   Container(
                                     width: double.infinity,
-                                    height: 56,
+                                    height: buttonHeight,
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(
                                         40,
@@ -446,7 +522,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                   style: GoogleFonts.poppins(
                                                     color: Colors.white,
                                                     fontWeight: FontWeight.bold,
-                                                    fontSize: 22,
+                                                    fontSize: buttonFontSize,
                                                   ),
                                                 ),
                                         ),
@@ -458,7 +534,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 15),
+                        SizedBox(height: isSmallPhone ? 12 : 15),
 
                         /// LOGIN
                         Row(
@@ -468,7 +544,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               'Sudah punya akun? ',
                               style: GoogleFonts.poppins(
                                 color: Colors.white,
-                                fontSize: 14,
+                                fontSize: labelFontSize,
                               ),
                             ),
                             GestureDetector(
@@ -482,16 +558,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     0xFFFFB629,
                                   ),
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                                  fontSize: labelFontSize,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(
-                          height: 8,
+                        SizedBox(
+                          height: isSmallPhone ? 6 : 8,
                         ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -509,6 +586,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required IconData icon,
     bool isPassword = false,
     bool isConfirm = false,
+    double verticalPadding = 16.0,
   }) {
     return TextField(
       controller: controller,
@@ -571,9 +649,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             width: 2,
           ),
         ),
-        contentPadding: const EdgeInsets.symmetric(
+        contentPadding: EdgeInsets.symmetric(
           horizontal: 18,
-          vertical: 16,
+          vertical: verticalPadding,
         ),
       ),
     );

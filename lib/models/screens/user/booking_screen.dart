@@ -1,11 +1,23 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:desa_wisata/services/auth_service.dart';
 import 'package:desa_wisata/services/booking_service.dart';
 import 'package:desa_wisata/utils/colors.dart';
-import 'payment_screen.dart';
+
+// ─── Color tokens (sesuaikan dengan AppColors kamu) ─────────────
+// Pastikan AppColors kamu punya token berikut, atau ganti langsung:
+//   AppColors.primary        → Color(0xFF00677C)
+//   AppColors.primaryLight   → Color(0xFFB5EBF7)  (secondaryContainer)
+//   AppColors.background     → Color(0xFFF7FAFE)
+//   AppColors.card           → Colors.white
+//   AppColors.grey           → Color(0xFF3D494D)
+//   AppColors.lightGrey      → Color(0xFFBCC9CE)
+//   AppColors.black          → Color(0xFF181C1F)
+//   AppColors.white          → Colors.white
 
 class BookingScreen extends StatefulWidget {
   final String desaId;
@@ -24,24 +36,47 @@ class BookingScreen extends StatefulWidget {
 }
 
 class _BookingScreenState extends State<BookingScreen> {
-  DateTime _visitDate = DateTime.now();
+  DateTime? _visitDate;
   int _ticketCount = 1;
-  String _selectedPackage = 'Reguler';
+  int _duration = 1;
+  int _selectedHotel = 1; // 0 = bintang2, 1 = bintang3, 2 = bintang4
   final TextEditingController _notesController = TextEditingController();
   bool _isLoading = false;
 
-  final List<Map<String, dynamic>> _packages = [
-    {'label': 'Reguler', 'extra': 0, 'description': 'Standard ticket'},
-    {'label': 'Premium', 'extra': 50000, 'description': 'Guide and lunch'},
-    {'label': 'Family', 'extra': 25000, 'description': '4 person package'},
+  static const List<Map<String, String>> _hotelOptions = [
+    {'title': 'Hotel Bintang 2', 'subtitle': 'Pilihan Hemat & Nyaman'},
+    {'title': 'Hotel Bintang 3', 'subtitle': 'Best Value Selection'},
+    {'title': 'Hotel Bintang 4', 'subtitle': 'Premium Experience'},
   ];
 
+  static const List<String> _includes = [
+    'Jemput Bandara',
+    'Hotel',
+    'Transportasi',
+    'Tiket Wisata',
+    'Driver/Guide',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    initializeDateFormatting('id', null);
+    Intl.defaultLocale = 'id';
+  }
+
+  @override
+  void dispose() {
+    _notesController.dispose();
+    super.dispose();
+  }
+
   Future<void> _selectDate() async {
+    final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: _visitDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 90)),
+      initialDate: _visitDate ?? now,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 90)),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -51,65 +86,107 @@ class _BookingScreenState extends State<BookingScreen> {
         );
       },
     );
-
-    if (picked != null) {
-      setState(() {
-        _visitDate = picked;
-      });
-    }
+    if (picked != null) setState(() => _visitDate = picked);
   }
 
   int get _totalPrice {
-    final package =
-        _packages.firstWhere((element) => element['label'] == _selectedPackage);
-    return widget.hargaTiket * _ticketCount + package['extra'] as int;
+    return widget.hargaTiket * _ticketCount * _duration;
   }
+
+  String get _hotelLabel => _hotelOptions[_selectedHotel]['title']!;
 
   Future<void> _checkout() async {
     setState(() => _isLoading = true);
-    final authService = Provider.of<AuthService>(context, listen: false);
-    final userId = authService.currentUser?.id;
+    await initializeDateFormatting('id', null);
+    Intl.defaultLocale = 'id';
 
-    if (userId == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please login first')),
-      );
-      setState(() => _isLoading = false);
-      return;
+    final wisata = widget.desaNama;
+    final tanggal = _visitDate != null
+        ? DateFormat('d MMMM yyyy', 'id').format(_visitDate!)
+        : 'Belum dipilih';
+    final hotel = _hotelLabel;
+    final tiket = _ticketCount;
+    final durasi = _duration;
+    final total = _totalPrice;
+    final catatan = _notesController.text.trim();
+
+    String message = """Halo Admin Wisata $wisata,
+
+Saya ingin melakukan booking dengan detail berikut:
+
+Nama Wisata : $wisata
+Tanggal     : $tanggal
+Durasi      : $durasi Hari
+Hotel       : $hotel
+Jumlah Tiket: $tiket
+
+Total Harga : Rp ${NumberFormat.decimalPattern('id').format(total)}
+""";
+
+    if (catatan.isNotEmpty) {
+      message += "\nCatatan     : $catatan\n";
     }
 
-    final bookingService = BookingService();
-    final bookingId = await bookingService.createBooking(
-      userId: userId,
-      desaId: widget.desaId,
-      desaNama: widget.desaNama,
-      tanggalKunjungan: _visitDate,
-      jumlahTiket: _ticketCount,
-      paket: _selectedPackage,
-      totalHarga: _totalPrice,
-      catatan: _notesController.text,
+    message += "\nMohon informasi lebih lanjut. Terima kasih.";
+
+    const String phoneNumber = '6285974415777';
+    final Uri whatsappAppUrl = Uri.parse(
+      'whatsapp://send?phone=$phoneNumber&text=${Uri.encodeComponent(message)}',
+    );
+    final Uri whatsappWebUrl = Uri.https(
+      'api.whatsapp.com',
+      '/send',
+      {'phone': phoneNumber, 'text': message},
     );
 
-    setState(() => _isLoading = false);
+    bool launched = false;
+    try {
+      if (await canLaunchUrl(whatsappAppUrl)) {
+        launched = await launchUrl(
+          whatsappAppUrl,
+          mode: LaunchMode.externalApplication,
+        );
+      }
+      if (!launched) {
+        launched = await launchUrl(
+          whatsappWebUrl,
+          mode: LaunchMode.externalApplication,
+        );
+      }
+    } catch (_) {
+      launched = false;
+    }
 
-    if (bookingId != null && mounted) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PaymentScreen(
-            bookingId: bookingId,
-            totalHarga: _totalPrice,
-            desaNama: widget.desaNama,
-          ),
+    if (launched) {
+      final authService = Provider.of<AuthService>(context, listen: false);
+      final currentUser = authService.currentUser;
+      if (currentUser != null) {
+        await BookingService().createBooking(
+          userId: currentUser.id,
+          desaId: widget.desaId,
+          desaNama: widget.desaNama,
+          tanggalKunjungan: _visitDate ?? DateTime.now(),
+          jumlahTiket: _ticketCount,
+          paket: _hotelLabel,
+          totalHarga: total,
+          catatan: catatan,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Pesanan dikirim ke WhatsApp. Cek Riwayat Pemesanan untuk status.'),
         ),
       );
     } else {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to complete booking.')),
+        const SnackBar(content: Text('Tidak dapat membuka WhatsApp.')),
       );
     }
+
+    if (mounted) setState(() => _isLoading = false);
   }
 
   @override
@@ -120,76 +197,522 @@ class _BookingScreenState extends State<BookingScreen> {
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.black,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.primary),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Text(
           'Booking',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+            color: AppColors.black,
+          ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 18,
-                      offset: const Offset(0, 10),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 140),
+        children: [
+          // ── Hero Card ──────────────────────────────────────────
+          _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'TRAVEL TO',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.8,
+                    color: AppColors.grey,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  widget.desaNama,
+                  style: GoogleFonts.poppins(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.black,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.star_rounded,
+                              color: AppColors.primary, size: 14),
+                          const SizedBox(width: 4),
+                          Text(
+                            '4.9',
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '(120 Reviews)',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: AppColors.grey,
+                      ),
                     ),
                   ],
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Travel to',
-                        style: GoogleFonts.poppins(color: AppColors.grey)),
-                    const SizedBox(height: 8),
-                    Text(widget.desaNama,
-                        style: GoogleFonts.poppins(
-                            fontSize: 20, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Data Diri ──────────────────────────────────────────
+          _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SectionHeader(icon: Icons.person_rounded, title: 'Data Diri'),
+                const SizedBox(height: 16),
+                Text(
+                  'Nama Lengkap',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.black,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  style:
+                      GoogleFonts.poppins(fontSize: 15, color: AppColors.black),
+                  decoration: InputDecoration(
+                    hintText: 'Masukkan nama lengkap',
+                    hintStyle: GoogleFonts.poppins(
+                        color: AppColors.grey, fontSize: 14),
+                    filled: true,
+                    fillColor: const Color(0xFFF1F4F8),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                          color: AppColors.primary, width: 1.5),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Detail Tour ────────────────────────────────────────
+          _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SectionHeader(
+                    icon: Icons.confirmation_number_rounded,
+                    title: 'Detail Tour'),
+                const SizedBox(height: 20),
+
+                // Durasi
+                Text(
+                  'Durasi Tour (Hari)',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.grey,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _StepperRow(
+                  count: _duration,
+                  unit: 'Hari',
+                  onDecrement: () {
+                    if (_duration > 1) setState(() => _duration--);
+                  },
+                  onIncrement: () => setState(() => _duration++),
+                ),
+                const SizedBox(height: 16),
+
+                // Peserta
+                Text(
+                  'Jumlah Peserta',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.grey,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _StepperRow(
+                  count: _ticketCount,
+                  unit: 'Orang',
+                  onDecrement: () {
+                    if (_ticketCount > 1) setState(() => _ticketCount--);
+                  },
+                  onIncrement: () {
+                    if (_ticketCount < 20) setState(() => _ticketCount++);
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Tanggal
+                Text(
+                  'Tanggal Tour',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.black,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                GestureDetector(
+                  onTap: _selectDate,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F4F8),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        const Icon(Icons.calendar_month_rounded,
+                            color: AppColors.primary, size: 20),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _visitDate != null
+                                ? DateFormat('EEEE, d MMM yyyy', 'id')
+                                    .format(_visitDate!)
+                                : 'Pilih Tanggal',
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              color: _visitDate != null
+                                  ? AppColors.black
+                                  : AppColors.grey,
+                            ),
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right,
+                            color: AppColors.lightGrey),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Pilihan Hotel ──────────────────────────────────────
+          _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SectionHeader(
+                    icon: Icons.hotel_rounded, title: 'Pilihan Hotel'),
+                const SizedBox(height: 16),
+                ..._hotelOptions.asMap().entries.map((entry) {
+                  final i = entry.key;
+                  final opt = entry.value;
+                  final isSelected = _selectedHotel == i;
+                  return Padding(
+                    padding: EdgeInsets.only(
+                        bottom: i < _hotelOptions.length - 1 ? 10 : 0),
+                    child: GestureDetector(
+                      onTap: () => setState(() => _selectedHotel = i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColors.primaryLight.withOpacity(0.5)
+                              : const Color(0xFFF1F4F8),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isSelected
+                                ? AppColors.primary
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                        child: Row(
                           children: [
-                            Text('Price',
-                                style:
-                                    GoogleFonts.poppins(color: AppColors.grey)),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Rp ${NumberFormat.decimalPattern('id').format(widget.hargaTiket)}',
-                              style: GoogleFonts.poppins(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    opt['title']!,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.black,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    opt['subtitle']!,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11,
+                                      color: AppColors.grey,
+                                    ),
+                                  ),
+                                ],
                               ),
+                            ),
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.lightGrey,
+                                  width: 2,
+                                ),
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : Colors.transparent,
+                              ),
+                              child: isSelected
+                                  ? const Icon(Icons.circle,
+                                      color: Colors.white, size: 8)
+                                  : null,
                             ),
                           ],
                         ),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryLight,
-                            borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Catatan Tambahan ───────────────────────────────────
+          _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.edit_note_rounded,
+                          color: AppColors.primary, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Catatan Tambahan',
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.black,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '(Opsional)',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: AppColors.grey,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _notesController,
+                  maxLines: 4,
+                  style:
+                      GoogleFonts.poppins(fontSize: 13, color: AppColors.black),
+                  decoration: InputDecoration(
+                    hintText:
+                        'Request kamar twin, Membawa anak, Request private tour...',
+                    hintStyle: GoogleFonts.poppins(
+                      color: AppColors.darkGrey,
+                      fontSize: 13,
+                    ),
+                    filled: true,
+                    fillColor: const Color(0xFFF1F4F8),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                          color: AppColors.primary, width: 1.5),
+                    ),
+                    contentPadding: const EdgeInsets.all(14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Ringkasan Booking ──────────────────────────────────
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(16),
+              border: const Border(
+                left: BorderSide(color: AppColors.primary, width: 4),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 18,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Ringkasan Booking',
+                      style: GoogleFonts.poppins(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.black,
+                      ),
+                    ),
+                    const Icon(Icons.receipt_long_rounded,
+                        color: AppColors.primary),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Divider(color: Color(0xFFEBEEF2)),
+                const SizedBox(height: 8),
+                _SummaryRow(label: 'Paket', value: '$_duration Hari'),
+                const SizedBox(height: 6),
+                _SummaryRow(label: 'Peserta', value: '$_ticketCount Orang'),
+                const SizedBox(height: 6),
+                _SummaryRow(label: 'Hotel', value: _hotelLabel),
+                const SizedBox(height: 8),
+                const Divider(color: Color(0xFFEBEEF2)),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _includes
+                      .map((item) => _IncludeChip(label: item))
+                      .toList(),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Total Estimasi',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.grey,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Rp ${NumberFormat.decimalPattern('id').format(_totalPrice)}',
+                  style: GoogleFonts.poppins(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+
+      // ── Bottom CTA ─────────────────────────────────────────────
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 20,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Total',
+                          style: GoogleFonts.poppins(
+                              fontSize: 11, color: AppColors.grey),
+                        ),
+                        Text(
+                          'Rp ${NumberFormat.decimalPattern('id').format(_totalPrice)}',
+                          style: GoogleFonts.poppins(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
                           ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.star,
-                                  color: AppColors.primary, size: 18),
-                              const SizedBox(width: 6),
-                              Text('4.8',
-                                  style: GoogleFonts.poppins(
-                                      fontWeight: FontWeight.bold)),
-                            ],
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'Tersedia',
+                          style: GoogleFonts.poppins(
+                              fontSize: 11, color: AppColors.grey),
+                        ),
+                        Text(
+                          'Slot Tersedia',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF306670),
                           ),
                         ),
                       ],
@@ -197,213 +720,38 @@ class _BookingScreenState extends State<BookingScreen> {
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _buildSegmentCard(
-                title: 'Select Date',
-                icon: Icons.calendar_today,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      DateFormat('EEEE, d MMM yyyy', 'id').format(_visitDate),
-                      style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-                    ),
-                    IconButton(
-                      onPressed: _selectDate,
-                      icon: const Icon(Icons.arrow_forward_ios,
-                          size: 18, color: AppColors.grey),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _buildSegmentCard(
-                title: 'Tickets',
-                icon: Icons.confirmation_number,
-                child: Row(
-                  children: [
-                    _buildCounterButton(Icons.remove, () {
-                      if (_ticketCount > 1) {
-                        setState(() => _ticketCount--);
-                      }
-                    }),
-                    const SizedBox(width: 12),
-                    Text(
-                      '$_ticketCount',
-                      style: GoogleFonts.poppins(
-                          fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(width: 12),
-                    _buildCounterButton(Icons.add, () {
-                      if (_ticketCount < 10) {
-                        setState(() => _ticketCount++);
-                      }
-                    }),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _buildSegmentCard(
-                title: 'Choose Package',
-                icon: Icons.card_travel,
-                child: Column(
-                  children: _packages.map((package) {
-                    final selected = package['label'] == _selectedPackage;
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedPackage = package['label'] as String;
-                        });
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.primary.withValues(alpha: 0.12)
-                              : AppColors.card,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: selected
-                                ? AppColors.primary
-                                : AppColors.lightGrey,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  package['label'] as String,
-                                  style: GoogleFonts.poppins(
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  package['description'] as String,
-                                  style: GoogleFonts.poppins(
-                                      color: AppColors.grey, fontSize: 12),
-                                ),
-                              ],
-                            ),
-                            Text(
-                              package['extra'] == 0
-                                  ? 'Free'
-                                  : '+Rp ${NumberFormat.decimalPattern('id').format(package['extra'])}',
-                              style: GoogleFonts.poppins(
-                                color: selected
-                                    ? AppColors.primary
-                                    : AppColors.black,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _buildSegmentCard(
-                title: 'Additional Notes',
-                icon: Icons.note_alt_outlined,
-                child: TextField(
-                  controller: _notesController,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    hintText: 'Any special requests?',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: const BorderSide(color: AppColors.lightGrey),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: const BorderSide(color: AppColors.primary),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 120),
-          ],
-        ),
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 18,
-              offset: const Offset(0, -10),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Total',
-                      style: GoogleFonts.poppins(
-                          color: AppColors.grey, fontSize: 12),
-                    ),
-                    Text(
-                      'Rp ${NumberFormat.decimalPattern('id').format(_totalPrice)}',
-                      style: GoogleFonts.poppins(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ElevatedButton(
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
                   onPressed: _isLoading ? null : _checkout,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: AppColors.white,
-                    minimumSize: const Size(double.infinity, 54),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                  ),
-                  child: _isLoading
+                  icon: _isLoading
                       ? const SizedBox(
-                          height: 20,
-                          width: 20,
+                          width: 18,
+                          height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: AppColors.white,
                           ),
                         )
-                      : Text(
-                          'Continue',
-                          style:
-                              GoogleFonts.poppins(fontWeight: FontWeight.w600),
-                        ),
+                      : const Icon(Icons.chat_rounded,
+                          color: AppColors.white, size: 20),
+                  label: Text(
+                    'Continue via WhatsApp',
+                    style: GoogleFonts.poppins(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.white,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    elevation: 0,
+                  ),
                 ),
               ),
             ],
@@ -412,64 +760,198 @@ class _BookingScreenState extends State<BookingScreen> {
       ),
     );
   }
+}
 
-  Widget _buildSegmentCard({
-    required String title,
-    required IconData icon,
-    required Widget child,
-  }) {
+// ─── Shared Widgets ──────────────────────────────────────────────
+
+class _SectionCard extends StatelessWidget {
+  final Widget child;
+  const _SectionCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 18,
-            offset: const Offset(0, 10),
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: child,
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  const _SectionHeader({required this.icon, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: AppColors.primary, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          title,
+          style: GoogleFonts.poppins(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppColors.black,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StepperRow extends StatelessWidget {
+  final int count;
+  final String unit;
+  final VoidCallback onDecrement;
+  final VoidCallback onIncrement;
+
+  const _StepperRow({
+    required this.count,
+    required this.unit,
+    required this.onDecrement,
+    required this.onIncrement,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F4F8),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          _StepperBtn(icon: Icons.remove, onTap: onDecrement),
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: AppColors.primary, size: 18),
-              ),
-              const SizedBox(width: 12),
               Text(
-                title,
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                '$count',
+                style: GoogleFonts.poppins(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.black,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                unit,
+                style: GoogleFonts.poppins(fontSize: 14, color: AppColors.grey),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          child,
+          _StepperBtn(icon: Icons.add, onTap: onIncrement),
         ],
       ),
     );
   }
+}
 
-  Widget _buildCounterButton(IconData icon, VoidCallback onTap) {
+class _StepperBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _StepperBtn({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 44,
-        width: 44,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
           color: AppColors.card,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.lightGrey),
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
-        child: Icon(icon, color: AppColors.primary),
+        child: Icon(icon, color: AppColors.primary, size: 20),
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _SummaryRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.poppins(fontSize: 13, color: AppColors.grey),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.poppins(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.black,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _IncludeChip extends StatelessWidget {
+  final String label;
+  const _IncludeChip({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight.withOpacity(0.4),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.check_circle_rounded,
+              color: AppColors.primary, size: 14),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
       ),
     );
   }

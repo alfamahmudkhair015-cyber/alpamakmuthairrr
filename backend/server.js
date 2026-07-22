@@ -128,6 +128,9 @@ const isAdmin = async (req, res, next) => {
 
 // Register
 app.post("/api/auth/register", async (req, res) => {
+  console.log("===== REGISTER MASUK =====");
+  console.log(req.body);
+
   try {
     const { name, email, phone = "", password } = req.body;
 
@@ -141,7 +144,9 @@ app.post("/api/auth/register", async (req, res) => {
     }
 
     // Check if user exists
+    console.log("Register sebelum dbGet");
     const existingUser = await dbGet("SELECT id FROM users WHERE email = ?", [email]);
+    console.log("Register hasil dbGet:", existingUser);
 
     if (existingUser) {
       return res.status(400).json({ success: false, message: "Email already registered" });
@@ -177,6 +182,9 @@ app.post("/api/auth/register", async (req, res) => {
 
 // Login
 app.post("/api/auth/login", async (req, res) => {
+  console.log("===== LOGIN MASUK =====");
+  console.log(req.body);
+
   try {
     const { email, password } = req.body;
 
@@ -185,7 +193,9 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     // Get user
+    console.log("Login sebelum dbGet");
     const user = await dbGet("SELECT id, name, email, phone, password, role, photo_url FROM users WHERE email = ?", [email]);
+    console.log("Login hasil dbGet:", user);
 
     if (!user) {
       return res.status(401).json({ success: false, message: "Invalid email or password" });
@@ -872,9 +882,9 @@ const startServer = async () => {
     const { seedData } = require("./seed");
     await seedData(dbRun, dbGet, uuidv4);
 
-    const server = app.listen(PORT, () => {
+    const server = app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server running on port ${PORT}`);
-      console.log(`API Base URL: http://localhost:${PORT}/api`);
+      console.log(`API Base URL: http://192.168.160.150:${PORT}/api`);
     });
 
     server.on("error", (error) => {

@@ -1,7 +1,5 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
-import 'package:desa_wisata/utils/colors.dart';
 import 'package:desa_wisata/models/screens/user/booking_screen.dart';
 
 class DesaDetailScreen extends StatefulWidget {
@@ -18,384 +16,460 @@ class DesaDetailScreen extends StatefulWidget {
   State<DesaDetailScreen> createState() => _DesaDetailScreenState();
 }
 
-class _DesaDetailScreenState extends State<DesaDetailScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _backBtnController;
-
-  @override
-  void initState() {
-    super.initState();
-    _backBtnController = AnimationController(
-      duration: const Duration(milliseconds: 200),
-      vsync: this,
-    );
-  }
-
-  @override
-  void dispose() {
-    _backBtnController.dispose();
-    super.dispose();
-  }
+class _DesaDetailScreenState extends State<DesaDetailScreen> {
+  bool _isFavorite = false;
 
   @override
   Widget build(BuildContext context) {
-    final rating = widget.desaData['rating'] ?? 4.8;
     final rawPrice = widget.desaData['harga_tiket'] ??
+        widget.desaData['price'] ??
         widget.desaData['pricePerPerson'] ??
-        25000;
+        75000;
     final price = rawPrice is String
-        ? int.tryParse(rawPrice.toString().replaceAll(RegExp(r'[^0-9]'), '')) ??
-            25000
-        : rawPrice as int;
-    final location =
-        widget.desaData['lokasi'] ?? widget.desaData['location'] ?? 'Indonesia';
-    final description = widget.desaData['deskripsi'] ??
-        widget.desaData['description'] ??
-        'Desa wisata yang indah dengan pemandangan alam yang menakjubkan dan budaya yang masih lestari. Nikmati pengalaman berharga bersama keluarga.';
+        ? int.tryParse(rawPrice.replaceAll(RegExp(r'[^0-9]'), '')) ?? 75000
+        : (rawPrice as num).toInt();
+    final clampedPrice = price < 75000 ? 75000 : price;
+
+    final name = widget.desaData['nama']?.toString() ??
+        widget.desaData['name']?.toString() ??
+        'Desa Wisata';
+    final location = widget.desaData['lokasi']?.toString() ??
+        widget.desaData['location']?.toString() ??
+        'Lombok, Indonesia';
+    final description = widget.desaData['deskripsi']?.toString() ??
+        widget.desaData['description']?.toString() ??
+        'Nikmati pengalaman wisata terbaik dengan pemandangan indah, budaya lokal, dan layanan lengkap.';
+    final rating = widget.desaData['rating'] is num
+        ? (widget.desaData['rating'] as num).toDouble()
+        : double.tryParse(widget.desaData['rating']?.toString() ?? '') ?? 4.8;
+    final reviews = widget.desaData['reviews']?.toString() ?? '248';
+    final imageUrl = widget.desaData['image_url']?.toString() ?? '';
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.background,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      backgroundColor: const Color(0xFF0E1619),
+      extendBodyBehindAppBar: true,
+      body: Stack(
+        children: [
+          _HeroImage(imageUrl: imageUrl),
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  Colors.black.withOpacity(0.22),
+                  const Color(0xFF0E1619),
+                ],
+                stops: const [0.0, 0.45, 0.95],
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
                 children: [
-                  _buildBackButton(
-                    onTap: () => Navigator.pop(context),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    children: [
+                      _GlassIconButton(
+                        icon: Icons.arrow_back_ios_new_rounded,
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                    ],
                   ),
-                  _iconButton(
-                    icon: Icons.share,
-                    onTap: () {},
+                  const SizedBox(height: 192),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding:
+                          EdgeInsets.only(bottom: bottomPadding + 160, top: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 34,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              height: 1.0,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              const Icon(Icons.location_on_rounded,
+                                  size: 14, color: Color(0xFF2DD8FF)),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  location,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              _InfoBadge(
+                                label: 'Rating',
+                                value: rating.toStringAsFixed(1),
+                              ),
+                              const SizedBox(width: 10),
+                              _InfoBadge(
+                                label: 'Ulasan',
+                                value: '$reviews review',
+                              ),
+                              const SizedBox(width: 10),
+                              _InfoBadge(
+                                label: 'Harga',
+                                value: _formatCurrency(clampedPrice),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            description,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 14,
+                              color: Colors.white70,
+                              height: 1.8,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          _AmenitiesRow(
+                            amenities: const [
+                              _AmenityItemData(
+                                icon: Icons.directions_car_rounded,
+                                title: 'Transport',
+                                subtitle: 'Private',
+                              ),
+                              _AmenityItemData(
+                                icon: Icons.hotel_rounded,
+                                title: 'Hotel',
+                                subtitle: 'Nyaman',
+                              ),
+                              _AmenityItemData(
+                                icon: Icons.person_rounded,
+                                title: 'Pemandu',
+                                subtitle: 'Wisata',
+                              ),
+                              _AmenityItemData(
+                                icon: Icons.confirmation_number_rounded,
+                                title: 'Tiket',
+                                subtitle: 'Wisata',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(24),
-                topRight: Radius.circular(24),
-              ),
-              child: SizedBox(
-                height: 320,
-                width: double.infinity,
-                child: Image.asset(
-                  widget.desaData['image_url'] as String,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: AppColors.background,
-                ),
-                child: Container(
-                  margin: const EdgeInsets.only(top: 24),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-                  decoration: const BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(34),
-                      topRight: Radius.circular(34),
-                    ),
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.desaData['nama'] as String? ??
-                                        'Desa Wisata',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.location_on,
-                                          size: 16, color: AppColors.primary),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          location,
-                                          style: GoogleFonts.poppins(
-                                              color: AppColors.grey),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.star,
-                                      color: AppColors.primary, size: 16),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    rating.toString(),
-                                    style: GoogleFonts.poppins(
-                                        fontWeight: FontWeight.bold),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _infoBlock(
-                                'Open',
-                                widget.desaData['jam_buka'] as String? ??
-                                    '08:00 - 18:00'),
-                            _infoBlock('Price',
-                                'Rp ${NumberFormat.decimalPattern('id').format(price)}'),
-                            _infoBlock('People', '2 pax'),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          'Description',
-                          style: GoogleFonts.poppins(
-                              fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          description,
-                          style: GoogleFonts.poppins(
-                              height: 1.6, color: AppColors.darkGrey),
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          'Facilities',
-                          style: GoogleFonts.poppins(
-                              fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            _facilityChip('Parking'),
-                            _facilityChip('Wi-Fi'),
-                            _facilityChip('Guide'),
-                            _facilityChip('Restaurant'),
-                          ],
-                        ),
-                        const SizedBox(height: 90),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 18,
-              offset: const Offset(0, -10),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'From',
-                      style: GoogleFonts.poppins(
-                          color: AppColors.grey, fontSize: 12),
-                    ),
-                    Text(
-                      'Rp ${NumberFormat.decimalPattern('id').format(price)}',
-                      style: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => BookingScreen(
-                          desaId: widget.desaId,
-                          desaNama: widget.desaData['nama'] as String? ??
-                              'Desa Wisata',
-                          hargaTiket: price,
-                        ),
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: AppColors.white,
-                    minimumSize: const Size(double.infinity, 54),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18)),
-                  ),
-                  child: Text(
-                    'Booking Now',
-                    style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBackButton({required VoidCallback onTap}) {
-    return GestureDetector(
-      onTapDown: (_) {
-        _backBtnController.forward();
-      },
-      onTapUp: (_) {
-        _backBtnController.reverse();
-        onTap();
-      },
-      onTapCancel: () {
-        _backBtnController.reverse();
-      },
-      child: ScaleTransition(
-        scale: Tween<double>(begin: 1.0, end: 0.92).animate(CurvedAnimation(
-            parent: _backBtnController, curve: Curves.easeInOut)),
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.white.withValues(alpha: 0.9),
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.black.withValues(alpha: 0.15),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              customBorder: const CircleBorder(),
-              child: const Center(
-                child: Icon(
-                  Icons.arrow_back_ios_new,
-                  color: AppColors.black,
-                  size: 20,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _BottomBar(
+              hargaMulai: clampedPrice,
+              onBooking: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => BookingScreen(
+                    desaId: widget.desaId,
+                    desaNama: name,
+                    hargaTiket: clampedPrice,
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _iconButton({required IconData icon, required VoidCallback onTap}) {
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: AppColors.white.withValues(alpha: 0.9),
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.black.withValues(alpha: 0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: Center(
-            child: Icon(icon, color: AppColors.black, size: 22),
+    );
+  }
+
+  String _formatCurrency(int value) {
+    final s = value.toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buffer.write('.');
+      buffer.write(s[i]);
+    }
+    return 'IDR $buffer';
+  }
+}
+
+class _HeroImage extends StatelessWidget {
+  final String imageUrl;
+  const _HeroImage({required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.56,
+      width: double.infinity,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (imageUrl.isNotEmpty)
+            imageUrl.startsWith('http')
+                ? Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _fallbackImage(),
+                  )
+                : Image.asset(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _fallbackImage(),
+                  )
+          else
+            Container(color: const Color(0xFF121B1F)),
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withOpacity(0.02),
+                  Colors.black.withOpacity(0.55),
+                  const Color(0xFF0E1619),
+                ],
+                stops: const [0.0, 0.55, 1.0],
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _infoBlock(String title, String value) {
+  Widget _fallbackImage() {
+    return Container(
+      color: const Color(0xFF121B1F),
+      child: const Center(
+        child: Icon(
+          Icons.landscape_rounded,
+          color: Colors.white38,
+          size: 70,
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _GlassIconButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.14),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withOpacity(0.18)),
+        ),
+        child: Icon(icon, color: Colors.white, size: 20),
+      ),
+    );
+  }
+}
+
+class _InfoBadge extends StatelessWidget {
+  final String label;
+  final String value;
+  const _InfoBadge({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.primaryLight.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(18),
+          color: Colors.white.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withOpacity(0.10)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title,
-                style:
-                    GoogleFonts.poppins(color: AppColors.grey, fontSize: 12)),
+            Text(
+              label.toUpperCase(),
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 9,
+                color: Colors.white54,
+                letterSpacing: 0.6,
+              ),
+            ),
             const SizedBox(height: 8),
-            Text(value,
-                style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+            Text(
+              value,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _facilityChip(String label) {
+class _AmenityItemData extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  const _AmenityItemData(
+      {required this.icon, required this.title, required this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.10),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withOpacity(0.10)),
+          ),
+          child: Icon(icon, color: Colors.white, size: 24),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          title,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+        Text(
+          subtitle,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 10,
+            color: Colors.white60,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AmenitiesRow extends StatelessWidget {
+  final List<_AmenityItemData> amenities;
+  const _AmenitiesRow({required this.amenities});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: amenities,
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  final int hargaMulai;
+  final VoidCallback? onBooking;
+  const _BottomBar({required this.hargaMulai, this.onBooking});
+
+  String get _formattedPrice {
+    final s = hargaMulai.toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buffer.write('.');
+      buffer.write(s[i]);
+    }
+    return 'IDR ${buffer.toString()}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.lightGrey),
+        color: const Color(0xFF0E1619).withOpacity(0.98),
+        border: const Border(top: BorderSide(color: Color(0x15FFFFFF))),
       ),
-      child: Text(label, style: GoogleFonts.poppins(color: AppColors.grey)),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Mulai dari',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        color: Colors.white70,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _formattedPrice,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  onTap: onBooking,
+                  child: Container(
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00AFD1),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Center(
+                      child: Text(
+                        'Booking Sekarang',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

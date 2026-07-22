@@ -6,14 +6,14 @@ import 'profile_helpers.dart';
 const _bgDeep = Color(0xFF021E1C);
 const _bgMid = Color(0xFF03312C);
 const _bgLight = Color(0xFF06463E);
-const _card = Color(0xFF0B3B35);
-const _cb = Color(0x2E5ED39A);
+const _card = Color(0xFFFFFFFF);
+const _cb = Color(0xFFE5E7EB);
 const _emerald = Color(0xFF5ED39A);
 const _emeraldB = Color(0xFF7EF2B1);
 const _gold = Color(0xFFFFC857);
-const _tp = Color(0xFFFFFFFF);
-const _td = Color(0xFF8FA7A0);
-const _blue = Color(0xFF38BDF8);
+const _tp = Color(0xFF191C1E);
+const _td = Color(0xFF6D797C);
+const _blue = Color(0xFF0284C7);
 
 class _FaqItem {
   final String question, answer;
@@ -36,7 +36,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
     _FaqItem(
       question: 'Bagaimana cara memesan tiket wisata?',
       answer:
-          'Pilih destinasi yang diinginkan, klik tombol "See On The Map", lalu ikuti proses pembayaran. Tiket akan dikirim ke email kamu.',
+          'Pilih destinasi yang diinginkan, klik tombol "Booking ", lalu ikuti proses pembayaran. Tiket akan dikirim ke email kamu.',
       expanded: true,
     ),
     _FaqItem(
@@ -83,38 +83,28 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgDeep,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_bgMid, _bgDeep, Color(0xFF011412)],
-            stops: [0.0, 0.45, 1.0],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              buildTopBar(context, 'Pusat Bantuan'),
-              Expanded(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildSearchBar(),
-                      buildSectionLabel('FAQ'),
-                      ..._filtered.map((f) => _buildFaqTile(f)),
-                      buildSectionLabel('Hubungi Kami'),
-                      _buildContactRow(),
-                      const SizedBox(height: 100),
-                    ],
-                  ),
+      backgroundColor: const Color(0xFFF7F9FB),
+      body: SafeArea(
+        child: Column(
+          children: [
+            buildTopBar(context, 'Pusat Bantuan'),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSearchBar(),
+                    buildSectionLabel('FAQ'),
+                    ..._filtered.map((f) => _buildFaqTile(f)),
+                    buildSectionLabel('Hubungi Kami'),
+                    _buildContactRow(),
+                    const SizedBox(height: 100),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -129,6 +119,13 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
           color: _card,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: _cb, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            )
+          ],
         ),
         child: Row(children: [
           const SizedBox(width: 14),
@@ -175,8 +172,15 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
             color: _card,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-                color: f.expanded ? _emerald.withValues(alpha: 0.4) : _cb,
+                color: f.expanded ? _blue.withValues(alpha: 0.3) : _cb,
                 width: f.expanded ? 1.5 : 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              )
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,13 +191,13 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                       style: GoogleFonts.poppins(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: f.expanded ? _emerald : _tp)),
+                          color: f.expanded ? _blue : _tp)),
                 ),
                 AnimatedRotation(
                   turns: f.expanded ? 0.5 : 0,
                   duration: const Duration(milliseconds: 250),
                   child: Icon(Icons.keyboard_arrow_down_rounded,
-                      color: f.expanded ? _emerald : _td, size: 22),
+                      color: f.expanded ? _blue : _td, size: 22),
                 ),
               ]),
               if (f.expanded) ...[
@@ -254,6 +258,13 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
             color: _card,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: _cb, width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              )
+            ],
           ),
           child: Column(children: [
             Icon(icon, size: 22, color: color),

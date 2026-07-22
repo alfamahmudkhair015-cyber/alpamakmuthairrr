@@ -1,21 +1,29 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:io';
+
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:desa_wisata/models/user_model.dart';
 import 'package:desa_wisata/services/auth_service.dart';
 import 'profile_helpers.dart';
 
-const _bgDeep = Color(0xFF021E1C);
+// ─── WARNA LIGHT THEME ────────────────────────────────────────
+const _surface = Color(0xFFF7F9FB);
+const _surfaceCard = Color(0xFFFFFFFF);
+const _surfaceHigh = Color(0xFFECEEF0);
+const _primary = Color(0xFF006877);
+const _primaryLight = Color(0xFFE0F4F7);
+const _onSurface = Color(0xFF191C1E);
+const _outline = Color(0xFF6D797C);
+const _outlineVar = Color(0xFFBCC9CC);
+const _error = Color(0xFFBA1A1A);
+
+// Header tetap hijau gelap (sama dengan profile screen)
 const _bgMid = Color(0xFF03312C);
-const _bgLight = Color(0xFF06463E);
-const _card = Color(0xFF0B3B35);
-const _cb = Color(0x2E5ED39A);
-const _emerald = Color(0xFF5ED39A);
-const _emeraldB = Color(0xFF7EF2B1);
-const _gold = Color(0xFFFFC857);
-const _tp = Color(0xFFFFFFFF);
-const _td = Color(0xFF8FA7A0);
-const _tm = Color(0xFFC6D2CE);
+const _bgHeader = Color(0xFF06463E);
+const _emeraldRing1 = Color(0xFF5ED39A);
+const _emeraldRing2 = Color(0xFF7EF2B1);
 
 class PersonalInformationScreen extends StatefulWidget {
   const PersonalInformationScreen({super.key});
@@ -47,9 +55,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     super.didChangeDependencies();
     if (!_initialized) {
       final user = Provider.of<AuthService>(context).currentUser;
-      if (user != null) {
-        _setUserFields(user);
-      }
+      if (user != null) _setUserFields(user);
     }
   }
 
@@ -71,62 +77,53 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgDeep,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_bgMid, _bgDeep, Color(0xFF011412)],
-            stops: [0.0, 0.45, 1.0],
-          ),
-        ),
-        child: SafeArea(
-          child: Builder(builder: (context) {
-            final authService = Provider.of<AuthService>(context);
-            final user = authService.currentUser;
+      backgroundColor: _surface,
+      body: SafeArea(
+        child: Builder(builder: (context) {
+          final authService = Provider.of<AuthService>(context);
+          final user = authService.currentUser;
 
-            if (user == null) {
-              return Column(
-                children: [
-                  buildTopBar(context, 'Informasi Pribadi'),
-                  const Expanded(
-                    child: Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 24),
-                        child: Text(
-                          'Silakan login atau daftar terlebih dahulu untuk melihat informasi pribadi Anda.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white70, fontSize: 16),
-                        ),
+          if (user == null) {
+            return Column(
+              children: [
+                _buildTopBar(context),
+                const Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 24),
+                      child: Text(
+                        'Silakan login terlebih dahulu untuk melihat informasi pribadi Anda.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: _outline, fontSize: 14),
                       ),
                     ),
                   ),
-                ],
-              );
-            }
+                ),
+              ],
+            );
+          }
 
-            if (!_initialized) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && authService.currentUser != null) {
-                  setState(() {
-                    _setUserFields(authService.currentUser!);
-                  });
-                }
-              });
-            }
+          if (!_initialized) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && authService.currentUser != null) {
+                setState(() => _setUserFields(authService.currentUser!));
+              }
+            });
+          }
 
-            return Column(
-              children: [
-                buildTopBar(context, 'Informasi Pribadi'),
-                Expanded(
+          return Column(
+            children: [
+              _buildTopBar(context),
+              Expanded(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: 20),
-                      _buildAvatar(),
-                      buildSectionLabel('Data Diri'),
+                      _buildAvatar(user),
+                      const SizedBox(height: 24),
+                      _buildSectionLabel('Data Diri'),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Column(
@@ -161,12 +158,13 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                           ],
                         ),
                       ),
-                      buildSectionLabel('Keamanan'),
+                      const SizedBox(height: 24),
+                      _buildSectionLabel('Keamanan'),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: _buildPasswordField(),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 28),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: _buildSaveButton(),
@@ -177,44 +175,114 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                 ),
               ),
             ],
-          ),
-        ),
+          );
+        }),
       ),
     );
   }
 
-  Widget _buildAvatar() {
-    return Column(
-      children: [
-        Container(
-          width: 80,
-          height: 80,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: SweepGradient(colors: [_gold, _emerald, _gold]),
+  // ─── TOP BAR ──────────────────────────────────────────────
+  Widget _buildTopBar(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(28),
+          bottomRight: Radius.circular(28),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
-          padding: const EdgeInsets.all(2.5),
-          child: Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _bgLight,
-              border: Border.all(color: _bgDeep, width: 2),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => Navigator.pop(context),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF2F4F7),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE7EAEE), width: 1),
+              ),
+              child: const Icon(Icons.arrow_back_ios_new_rounded,
+                  color: Color(0xFF1E2730), size: 18),
             ),
-            child: const Icon(Icons.person_rounded, color: _emerald, size: 32),
           ),
-        ),
-        const SizedBox(height: 10),
-        GestureDetector(
-          onTap: () {},
-          child: Text('Ganti Foto',
-              style: GoogleFonts.poppins(
-                  fontSize: 12, fontWeight: FontWeight.w600, color: _emerald)),
-        ),
-        const SizedBox(height: 4),
-      ],
+          const SizedBox(width: 14),
+          Text('Informasi Pribadi',
+              style: GoogleFonts.plusJakartaSans(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF1E2730))),
+        ],
+      ),
     );
   }
 
+  // ─── AVATAR ───────────────────────────────────────────────
+  Widget _buildAvatar(UserModel user) {
+    return Center(
+      child: Column(
+        children: [
+          GestureDetector(
+            onTap: () => _pickProfileImage(user),
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFE8EAED),
+                border: Border.all(color: const Color(0xFFD1D5DB), width: 2),
+              ),
+              padding: const EdgeInsets.all(3),
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _primaryLight,
+                  border: Border.all(color: Colors.white, width: 2),
+                  image: DecorationImage(
+                    image: _avatarImage(user.photoUrl),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: () => _pickProfileImage(user),
+            child: Text('Ganti Foto',
+                style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF6D797C))),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── SECTION LABEL ────────────────────────────────────────
+  Widget _buildSectionLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+      child: Text(label.toUpperCase(),
+          style: GoogleFonts.plusJakartaSans(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _outline,
+              letterSpacing: 1.4)),
+    );
+  }
+
+  // ─── EDITABLE FIELD ───────────────────────────────────────
   Widget _buildEditableField({
     required String label,
     required TextEditingController controller,
@@ -226,33 +294,44 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: _card,
+        color: _surfaceCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-            color: editing ? _emerald.withValues(alpha: 0.5) : _cb,
-            width: editing ? 1.5 : 1),
+          color: editing
+              ? _primary.withValues(alpha: 0.5)
+              : _outlineVar.withValues(alpha: 0.5),
+          width: editing ? 1.5 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+              color: const Color(0xFF2D4356).withValues(alpha: 0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 3))
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: GoogleFonts.poppins(
-                  fontSize: 10, color: editing ? _emerald : _td)),
-          const SizedBox(height: 4),
+              style: GoogleFonts.plusJakartaSans(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                  color: editing ? _primary : _outline)),
+          const SizedBox(height: 6),
           Row(
             children: [
-              Icon(icon, size: 15, color: editing ? _emerald : _td),
-              const SizedBox(width: 8),
+              Icon(icon, size: 16, color: editing ? _primary : _outline),
+              const SizedBox(width: 10),
               Expanded(
                 child: editing
                     ? TextField(
                         controller: controller,
                         keyboardType: keyboardType,
                         autofocus: true,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.plusJakartaSans(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: _tp),
+                            color: _onSurface),
                         decoration: const InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
@@ -260,10 +339,10 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                         ),
                       )
                     : Text(controller.text,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.plusJakartaSans(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: _tp)),
+                            color: _onSurface)),
               ),
               GestureDetector(
                 onTap: onEdit,
@@ -271,14 +350,15 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color:
-                        editing ? _emerald.withValues(alpha: 0.15) : _bgLight,
+                    color: editing
+                        ? _primary.withValues(alpha: 0.10)
+                        : _surfaceHigh,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     editing ? Icons.check_rounded : Icons.edit_rounded,
                     size: 16,
-                    color: _emerald,
+                    color: editing ? _primary : _outline,
                   ),
                 ),
               ),
@@ -289,58 +369,99 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     );
   }
 
+  // ─── PASSWORD FIELD ───────────────────────────────────────
   Widget _buildPasswordField() {
+    const maskedPassword = '••••••••';
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: _card,
+        color: _surfaceCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _cb, width: 1),
+        border: Border.all(color: _outlineVar.withValues(alpha: 0.5), width: 1),
+        boxShadow: [
+          BoxShadow(
+              color: const Color(0xFF2D4356).withValues(alpha: 0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 3))
+        ],
       ),
       child: Row(
         children: [
-          const Icon(Icons.lock_outline_rounded, size: 15, color: _td),
-          const SizedBox(width: 8),
+          Icon(Icons.lock_outline_rounded, size: 16, color: _outline),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Password',
-                    style: GoogleFonts.poppins(fontSize: 10, color: _td)),
-                const SizedBox(height: 4),
+                    style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: _outline)),
+                const SizedBox(height: 6),
                 Text(
-                  _obscurePw ? '••••••••' : 'mypassword123',
-                  style: GoogleFonts.poppins(
-                      fontSize: 14, fontWeight: FontWeight.w600, color: _tp),
+                  maskedPassword,
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: _onSurface,
+                      letterSpacing: _obscurePw ? 2 : 0),
                 ),
               ],
             ),
           ),
+          // Toggle visibility
           GestureDetector(
             onTap: () => setState(() => _obscurePw = !_obscurePw),
             child: Container(
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                  color: _bgLight, borderRadius: BorderRadius.circular(10)),
+                  color: _surfaceHigh, borderRadius: BorderRadius.circular(10)),
               child: Icon(
                 _obscurePw
                     ? Icons.visibility_off_outlined
                     : Icons.visibility_outlined,
                 size: 16,
-                color: _td,
+                color: _outline,
               ),
             ),
           ),
           const SizedBox(width: 8),
+          // Edit password
           GestureDetector(
-            onTap: () {},
+            onTap: () {
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20)),
+                  title: Text('Ubah Password',
+                      style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w700, color: _onSurface)),
+                  content: Text(
+                      'Fitur ubah password belum tersedia. Silakan masuk kembali jika ingin mengganti password.',
+                      style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13, color: _outline)),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text('Tutup',
+                          style: GoogleFonts.plusJakartaSans(
+                              color: _primary, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+              );
+            },
             child: Container(
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                  color: _bgLight, borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.edit_rounded, size: 16, color: _emerald),
+                  color: _primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10)),
+              child: const Icon(Icons.edit_rounded, size: 16, color: _primary),
             ),
           ),
         ],
@@ -348,6 +469,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     );
   }
 
+  // ─── SAVE BUTTON ──────────────────────────────────────────
   Widget _buildSaveButton() {
     return GestureDetector(
       onTap: _saveProfile,
@@ -355,24 +477,27 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [_emerald, _emeraldB]),
+          color: _primary,
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-                color: _emerald.withValues(alpha: 0.35),
+                color: _primary.withValues(alpha: 0.30),
                 blurRadius: 16,
                 offset: const Offset(0, 8))
           ],
         ),
         child: Center(
           child: Text('Simpan Perubahan',
-              style: GoogleFonts.poppins(
-                  fontSize: 14, fontWeight: FontWeight.w700, color: _bgDeep)),
+              style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white)),
         ),
       ),
     );
   }
 
+  // ─── SAVE LOGIC ───────────────────────────────────────────
   Future<void> _saveProfile() async {
     final authService = Provider.of<AuthService>(context, listen: false);
     final user = authService.currentUser;
@@ -396,13 +521,43 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Perubahan berhasil disimpan!',
-              style: GoogleFonts.poppins(color: _bgDeep)),
-          backgroundColor: _emerald,
+              style: GoogleFonts.plusJakartaSans(
+                  color: Colors.white, fontWeight: FontWeight.w600)),
+          backgroundColor: _primary,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
     }
+  }
+
+  Future<void> _pickProfileImage(UserModel user) async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 720,
+      imageQuality: 75,
+    );
+    if (pickedFile == null) return;
+
+    final authService = Provider.of<AuthService>(context, listen: false);
+    await authService
+        .updateCurrentUser(user.copyWith(photoUrl: pickedFile.path));
+
+    if (mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Foto profil berhasil diperbarui')),
+      );
+    }
+  }
+
+  ImageProvider _avatarImage(String? photoUrl) {
+    if (photoUrl != null && photoUrl.isNotEmpty) {
+      if (photoUrl.startsWith('http')) return NetworkImage(photoUrl);
+      return FileImage(File(photoUrl));
+    }
+    return const AssetImage('assets/images/avatar.jpg');
   }
 }

@@ -1,35 +1,87 @@
 import 'dart:async';
-import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:video_player/video_player.dart';
-import 'dart:io';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:desa_wisata/services/auth_service.dart';
+import 'package:desa_wisata/services/desa_data_provider.dart';
+import 'package:desa_wisata/services/notification_service.dart';
+import 'package:desa_wisata/utils/platform_file.dart';
+import 'booking_screen.dart';
 import 'desa_detail_screen.dart';
+import 'notifications_screen.dart';
 import 'profile_screen.dart';
 
-// ─── WARNA DARK GREEN ARUNIKA ──────────────────────────────────
-const _bgDeep = Color(0xFF021E1C);
-const _bgMid = Color(0xFF03312C);
-const _bgLight = Color(0xFF06463E);
-const _card = Color(0xFF0B3B35);
-const _cardBorder = Color(0x2E5ED39A);
-const _emerald = Color(0xFF5ED39A);
-const _emeraldBright = Color(0xFF7EF2B1);
-const _emeraldDeep = Color(0xFF3CBF8A);
-const _gold = Color(0xFFFFC857);
-const _goldDeep = Color(0xFFE6A817);
-const _navy = Color(0xFF021E1C);
-const _bg = Color(0xFF021E1C);
-const _textPrimary = Color(0xFFFFFFFF);
-const _textMuted = Color(0xFFC6D2CE);
-const _textDim = Color(0xFF8FA7A0);
+// ─── COLOR TOKENS (Material 3 light theme, sesuai HTML) ────────
+const _primary = Color(0xFF006877);
+const _onPrimary = Color(0xFFFFFFFF);
+const _primaryContainer = Color(0xFF00A9C1);
+const _secondaryContainer = Color(0xFFCBE2FA);
+const _onSecondaryContainer = Color(0xFF4F6579);
+const _surface = Color(0xFFF7F9FB);
+const _surfaceContainerLowest = Color(0xFFFFFFFF);
+const _surfaceContainer = Color(0xFFECEEF0);
+const _surfaceContainerHigh = Color(0xFFE6E8EA);
+const _onSurface = Color(0xFF191C1E);
+const _onSurfaceVariant = Color(0xFF3D494C);
+const _outline = Color(0xFF6D797C);
+const _outlineVariant = Color(0xFFBCC9CC);
+const _gold = Color(0xFFEAB308);
+
+int _normalizeDiscoverPrice(dynamic raw) {
+  if (raw is int) return raw;
+  if (raw is String) {
+    return int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  }
+  return 0;
+}
+
+int _clampDiscoverPrice(dynamic raw) {
+  final price = _normalizeDiscoverPrice(raw);
+  return price < 75000 ? 75000 : price;
+}
+
+String _formatDiscoverPrice(dynamic raw) {
+  return NumberFormat.currency(
+    locale: 'id',
+    symbol: 'IDR ',
+    decimalDigits: 0,
+  ).format(_clampDiscoverPrice(raw));
+}
+
+Widget _destinationImage(
+  String image, {
+  BoxFit fit = BoxFit.cover,
+  Widget? fallback,
+}) {
+  final fallbackWidget = fallback ??
+      Container(
+        color: _surfaceContainerHigh,
+        child: const Icon(
+          Icons.landscape_rounded,
+          color: _outlineVariant,
+          size: 40,
+        ),
+      );
+
+  if (image.isEmpty) return fallbackWidget;
+  if (image.startsWith('http')) {
+    return Image.network(
+      image,
+      fit: fit,
+      errorBuilder: (_, __, ___) => fallbackWidget,
+    );
+  }
+  return Image.asset(
+    image,
+    fit: fit,
+    errorBuilder: (_, __, ___) => fallbackWidget,
+  );
+}
 
 // ═══════════════════════════════════════════════════════════════
-// USER HOME SCREEN
+// USER HOME SCREEN — shell dengan bottom nav
 // ═══════════════════════════════════════════════════════════════
 class UserHomeScreen extends StatefulWidget {
   const UserHomeScreen({super.key});
@@ -37,49 +89,29 @@ class UserHomeScreen extends StatefulWidget {
   State<UserHomeScreen> createState() => _UserHomeScreenState();
 }
 
-class _UserHomeScreenState extends State<UserHomeScreen>
-    with SingleTickerProviderStateMixin {
+class _UserHomeScreenState extends State<UserHomeScreen> {
   int _selectedIndex = 0;
-
-  final List<Widget> _screens = const [
-    HomeContent(),
-    DiscoverScreen(),
-    ProfileScreen(),
-  ];
 
   @override
   Widget build(BuildContext context) {
+    final screens = [
+      const HomeContent(),
+      const DiscoverScreen(),
+      const ProfileScreen(),
+    ];
+
     return Scaffold(
-      backgroundColor: _bgDeep,
-      extendBody: false,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_bgMid, _bgDeep, Color(0xFF011412)],
-            stops: [0.0, 0.45, 1.0],
-          ),
-        ),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 350),
-          transitionBuilder: (child, anim) => FadeTransition(
-            opacity: anim,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.04, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOut)),
-              child: child,
-            ),
-          ),
-          child: KeyedSubtree(
-            key: ValueKey(_selectedIndex),
-            child: _screens[_selectedIndex],
-          ),
+      backgroundColor: _surface,
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        transitionBuilder: (child, anim) =>
+            FadeTransition(opacity: anim, child: child),
+        child: KeyedSubtree(
+          key: ValueKey(_selectedIndex),
+          child: screens[_selectedIndex],
         ),
       ),
-      bottomNavigationBar: _LuxuryBottomNav(
+      bottomNavigationBar: _BottomNav(
         selectedIndex: _selectedIndex,
         onTap: (i) => setState(() => _selectedIndex = i),
       ),
@@ -88,57 +120,49 @@ class _UserHomeScreenState extends State<UserHomeScreen>
 }
 
 // ─── BOTTOM NAV ────────────────────────────────────────────────
-class _LuxuryBottomNav extends StatelessWidget {
+class _BottomNav extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onTap;
-  const _LuxuryBottomNav({required this.selectedIndex, required this.onTap});
+  const _BottomNav({required this.selectedIndex, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        child: Container(
-          height: 68,
-          decoration: BoxDecoration(
-            color: _card,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: _cardBorder, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.30),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
+    return Container(
+      decoration: BoxDecoration(
+        color: _surfaceContainerLowest.withOpacity(0.95),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 20,
+              offset: const Offset(0, -4)),
+        ],
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              Expanded(
-                child: _NavItem(
-                    icon: Icons.home_rounded,
-                    label: 'Home',
-                    index: 0,
-                    selected: selectedIndex,
-                    onTap: onTap),
-              ),
-              Expanded(
-                child: _NavItem(
-                    icon: Icons.explore_rounded,
-                    label: 'Discover',
-                    index: 1,
-                    selected: selectedIndex,
-                    onTap: onTap),
-              ),
-              Expanded(
-                child: _NavItem(
-                    icon: Icons.person_rounded,
-                    label: 'Profile',
-                    index: 2,
-                    selected: selectedIndex,
-                    onTap: onTap),
-              ),
+              _NavItem(
+                  icon: Icons.home_outlined,
+                  label: 'Home',
+                  index: 0,
+                  selected: selectedIndex,
+                  onTap: onTap),
+              _NavItem(
+                  icon: Icons.explore_rounded,
+                  label: 'Explore',
+                  index: 1,
+                  selected: selectedIndex,
+                  onTap: onTap),
+              _NavItem(
+                  icon: Icons.person_outline_rounded,
+                  label: 'Profile',
+                  index: 2,
+                  selected: selectedIndex,
+                  onTap: onTap),
             ],
           ),
         ),
@@ -152,13 +176,12 @@ class _NavItem extends StatelessWidget {
   final String label;
   final int index, selected;
   final ValueChanged<int> onTap;
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.index,
-    required this.selected,
-    required this.onTap,
-  });
+  const _NavItem(
+      {required this.icon,
+      required this.label,
+      required this.index,
+      required this.selected,
+      required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -166,41 +189,44 @@ class _NavItem extends StatelessWidget {
     return GestureDetector(
       onTap: () => onTap(index),
       behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        height: 68,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        padding: isActive
+            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 8)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive ? _secondaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+        ),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOut,
-              width: 46,
-              height: 30,
-              decoration: BoxDecoration(
-                color: isActive
-                    ? _emerald.withValues(alpha: 0.18)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                icon,
-                size: 21,
-                color: isActive ? _emerald : _textDim,
-              ),
+            Icon(
+              isActive ? _filledIcon(icon) : icon,
+              size: 22,
+              color: isActive ? _onSecondaryContainer : _outline,
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               label,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 11,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                color: isActive ? _emerald : _textDim,
+                fontWeight: FontWeight.w500,
+                color: isActive ? _onSecondaryContainer : _outline,
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  IconData _filledIcon(IconData icon) {
+    if (icon == Icons.home_outlined) return Icons.home;
+    if (icon == Icons.explore_rounded) return Icons.explore;
+    if (icon == Icons.person_outline_rounded) return Icons.person;
+    return icon;
   }
 }
 
@@ -213,29 +239,122 @@ class HomeContent extends StatefulWidget {
   State<HomeContent> createState() => _HomeContentState();
 }
 
-class _HomeContentState extends State<HomeContent>
-    with TickerProviderStateMixin {
-  late final ErrorWidgetBuilder _oldErrorWidgetBuilder;
+class _HomeContentState extends State<HomeContent> {
   String _selectedCategory = 'Semua';
-  int _bannerPage = 0;
-  final PageController _pageController = PageController();
+  int _heroBannerPage = 0;
+  final PageController _heroController = PageController(viewportFraction: 0.85);
   Timer? _autoScrollTimer;
+  String _searchQuery = '';
 
-  // ── VIDEO CONTROLLER ──────────────────────────────────────────
-  VideoPlayerController? _heroVideoController;
+  int _normalizePrice(dynamic raw) {
+    if (raw is int) return raw;
+    if (raw is String) {
+      return int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    }
+    return 0;
+  }
 
-  late AnimationController _entranceCtrl;
-  late AnimationController _shimmerCtrl;
+  int _clampPrice(dynamic raw) {
+    final price = _normalizePrice(raw);
+    return price < 75000 ? 75000 : price;
+  }
 
-  final List<Map<String, dynamic>> _destinations = [
+  String _formatPrice(dynamic raw) {
+    final price = _clampPrice(raw);
+    return NumberFormat.currency(
+      locale: 'id',
+      symbol: 'IDR ',
+      decimalDigits: 0,
+    ).format(price);
+  }
+
+  final _categories = [
+    {'label': 'Semua', 'icon': Icons.grid_view_rounded},
+    {'label': 'Pantai', 'icon': Icons.beach_access_rounded},
+    {'label': 'Gunung', 'icon': Icons.landscape_rounded},
+    {'label': 'Budaya', 'icon': Icons.account_balance_rounded},
+    {'label': 'Gili', 'icon': Icons.water_rounded},
+  ];
+
+  final _heroItems = [
+    {
+      'name': 'Gili Trawangan',
+      'location': 'Gili Indah',
+      'rating': 4.8,
+      'price': 170000,
+      'badge': 'Most Popular',
+      'image': 'assets/images/Gili/Gili Trawangan 3.jpg',
+    },
+    {
+      'name': 'Pantai Kuta Mandalika',
+      'location': 'Lombok Tengah',
+      'rating': 4.8,
+      'price': 160000,
+      'badge': 'Most Popular',
+      'image': 'assets/images/Pantai/Pantai Kuta Mandalika.jpg',
+    },
+    {
+      'name': 'Pantai Tanjung Aan',
+      'location': 'Lombok Tengah',
+      'rating': 4.8,
+      'price': 145000,
+      'badge': 'Most Popular',
+      'image': 'assets/images/Pantai/Pantai Tanjung Aan.jpg',
+    },
+    {
+      'name': 'Air Terjun Sendang Gile',
+      'location': 'Senaru',
+      'rating': 4.7,
+      'price': 150000,
+      'badge': 'Rekomendasi',
+      'image': 'assets/images/Air Terjun/Air Terjun Sendang Gile.jpg',
+    },
+    {
+      'name': 'Desa Adat Sade',
+      'location': 'Rembitan',
+      'rating': 4.6,
+      'price': 100000,
+      'badge': 'Kebudayaan',
+      'image': 'assets/images/Wisata Budaya/Desa Adat Sade.jpg',
+    },
+  ];
+
+  final _popularItems = [
+    {
+      'id': '10',
+      'name': 'Gili Trawangan',
+      'location': 'Gili Indah',
+      'price': 170000,
+      'rating': 4.8,
+      'image': 'assets/images/Gili/Gili Trawangan 3.jpg',
+      'category': 'Gili'
+    },
     {
       'id': '1',
-      'name': 'Pantai Kuta',
+      'name': 'Pantai Kuta Mandalika',
       'location': 'Lombok Tengah',
-      'price': 35000,
+      'price': 160000,
       'rating': 4.8,
       'image': 'assets/images/Pantai/Pantai Kuta Mandalika.jpg',
       'category': 'Pantai'
+    },
+    {
+      'id': '11',
+      'name': 'Pantai Tanjung Aan',
+      'location': 'Lombok Tengah',
+      'price': 145000,
+      'rating': 4.8,
+      'image': 'assets/images/Pantai/Pantai Tanjung Aan.jpg',
+      'category': 'Pantai'
+    },
+    {
+      'id': '12',
+      'name': 'Bukit Merese',
+      'location': 'Lombok Barat',
+      'price': 120000,
+      'rating': 4.7,
+      'image': 'assets/images/Bukit & Spot/Bukit Merese.jpg',
+      'category': 'Budaya'
     },
     {
       'id': '4',
@@ -247,135 +366,129 @@ class _HomeContentState extends State<HomeContent>
       'category': 'Gunung'
     },
     {
-      'id': '10',
-      'name': 'Gili Trawangan',
-      'location': 'Lombok Utara',
-      'price': 75000,
-      'rating': 4.8,
-      'image': 'assets/images/Gili/Gili Trawangan 3.jpg',
-      'category': 'Gili'
+      'id': '13',
+      'name': 'Pantai Pink',
+      'location': 'Lombok Timur',
+      'price': 125000,
+      'rating': 4.6,
+      'image': 'assets/images/Pantai/Pantai Semeti.jpg',
+      'category': 'Pantai'
     },
     {
-      'id': '6',
+      'id': '14',
+      'name': 'Air Terjun Tiu Kelep',
+      'location': 'Senaru',
+      'price': 135000,
+      'rating': 4.7,
+      'image': 'assets/images/Air Terjun/Air Terjun Tiu Kelep.jpg',
+      'category': 'Budaya'
+    },
+    {
+      'id': '8',
       'name': 'Desa Adat Sade',
-      'location': 'Lombok Tengah',
-      'price': 25000,
+      'location': 'Rembitan',
+      'price': 100000,
       'rating': 4.7,
       'image': 'assets/images/Wisata Budaya/Desa Adat Sade.jpg',
       'category': 'Budaya'
     },
     {
+      'id': '9',
+      'name': 'Sembalun',
+      'location': 'Lombok Timur',
+      'price': 120000,
+      'rating': 4.8,
+      'image': 'assets/images/Gunung/Sembalun.jpg',
+      'category': 'Gunung'
+    },
+    {
       'id': '2',
-      'name': 'Pantai Senggigi',
-      'location': 'Lombok Barat',
-      'price': 25000,
+      'name': 'Pantai Selong Belanak',
+      'location': 'Lombok Tengah',
+      'price': 125000,
+      'rating': 4.8,
+      'image': 'assets/images/Pantai/Pantai Selong Belanak.jpg',
+      'category': 'Pantai'
+    },
+    // Tambahan destinasi populer sesuai permintaan
+    {
+      'id': '15',
+      'name': 'Gili Air',
+      'location': 'Gili Indah',
+      'price': 155000,
       'rating': 4.7,
-      'image': 'assets/images/Pantai/Pantai Senggigi.jpg',
+      'image': 'assets/images/Gili/Gili Air.jpg',
+      'category': 'Gili'
+    },
+    {
+      'id': '16',
+      'name': 'Gili Meno',
+      'location': 'Gili Indah',
+      'price': 150000,
+      'rating': 4.6,
+      'image': 'assets/images/Gili/Gili Meno.jpg',
+      'category': 'Gili'
+    },
+    {
+      'id': '17',
+      'name': 'Pantai Tangsi (Pink Beach)',
+      'location': 'Lombok Timur',
+      'price': 140000,
+      'rating': 4.7,
+      'image': 'assets/images/Pantai/Pantai Pink.jpg',
       'category': 'Pantai'
     },
     {
-      'id': '8',
-      'name': 'Air Terjun Sendang',
-      'location': 'Lombok Utara',
-      'price': 30000,
-      'rating': 4.7,
-      'image': 'assets/images/Air Terjun/Air Terjun Sendang Gile.jpg',
-      'category': 'Air Terjun'
+      'id': '18',
+      'name': 'Sirkuit Mandalika',
+      'location': 'Mandalika',
+      'price': 200000,
+      'rating': 4.5,
+      'image': 'assets/images/Logo/mandalika.jpg',
+      'category': 'Atraksi'
     },
   ];
 
-  final List<Map<String, dynamic>> _recommendations = [
+  final _recommendations = [
     {
-      'id': 'kelingking',
-      'name': 'Pantai Kelingking',
-      'location': 'Nusa Penida, Lombok',
-      'price': 250000,
-      'rating': 4.8,
-      'image': 'assets/images/Pantai/Pantai Tanjung Aan.jpg',
-      'badge': 'Populer'
+      'name': 'Air Terjun Sendang Gile',
+      'location': 'Senaru',
+      'price': 150000,
+      'rating': 4.7,
+      'reviews': '1.2k Reviews',
+      'image': 'assets/images/Air Terjun/Air Terjun Sendang Gile.jpg'
     },
     {
-      'id': 'mawun',
+      'name': 'Desa Adat Sade',
+      'location': 'Rembitan',
+      'price': 100000,
+      'rating': 4.6,
+      'reviews': '3.5k Reviews',
+      'image': 'assets/images/Wisata Budaya/Desa Adat Sade.jpg'
+    },
+    {
       'name': 'Pantai Mawun',
       'location': 'Lombok Tengah',
-      'price': 30000,
+      'price': 140000,
       'rating': 4.8,
-      'image': 'assets/images/Pantai/Pantai Mawun.jpg',
-      'badge': 'Trending'
-    },
-    {
-      'id': 'rinjani',
-      'name': 'Gunung Rinjani',
-      'location': 'Lombok Utara',
-      'price': 150000,
-      'rating': 4.9,
-      'image': 'assets/images/Gunung/Gunung Rinjani.jpg',
-      'badge': 'Top Rated'
-    },
-    {
-      'id': 'gili_air',
-      'name': 'Gili Air',
-      'location': 'Lombok Utara',
-      'price': 65000,
-      'rating': 4.9,
-      'image': 'assets/images/Gili/Gili Air.jpg',
-      'badge': 'Favorit'
+      'reviews': '2.1k Reviews',
+      'image': 'assets/images/Pantai/Pantai Mawun.jpg'
     },
   ];
 
-  List<Map<String, dynamic>> get _popularFiltered => _selectedCategory ==
+  List<Map<String, dynamic>> get _filteredPopular => _selectedCategory ==
           'Semua'
-      ? _destinations
-      : _destinations.where((d) => d['category'] == _selectedCategory).toList();
-
-  final _categories = [
-    {'label': 'Pantai', 'value': 'Pantai', 'icon': Icons.beach_access},
-    {'label': 'Gunung', 'value': 'Gunung', 'icon': Icons.terrain},
-    {'label': 'Budaya', 'value': 'Budaya', 'icon': Icons.account_balance},
-    {
-      'label': 'Air Terjun',
-      'value': 'Air Terjun',
-      'icon': Icons.waterfall_chart
-    },
-    {'label': 'Semua', 'value': 'Semua', 'icon': Icons.map_outlined},
-  ];
+      ? _popularItems
+      : _popularItems.where((d) => d['category'] == _selectedCategory).toList();
 
   @override
   void initState() {
     super.initState();
-    _oldErrorWidgetBuilder = ErrorWidget.builder;
-    ErrorWidget.builder = (FlutterErrorDetails details) {
-      debugPrint('HomeContent ErrorWidget: ${details.exceptionAsString()}');
-      return Container(
-        color: _card,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(Icons.error_outline, size: 36, color: Colors.red),
-            SizedBox(height: 8),
-            Text('Terjadi kesalahan di tampilan. Coba lagi.',
-                style: TextStyle(color: _textMuted)),
-          ],
-        ),
-      );
-    };
-    _entranceCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900));
-    _shimmerCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1600))
-      ..repeat();
-    _entranceCtrl.forward();
-    _startAutoScroll();
-    _initHeroVideo(); // ← inisialisasi video
-  }
-
-  void _startAutoScroll() {
     _autoScrollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted) return;
-      final next = (_bannerPage + 1) % _recommendations.length;
-      _pageController.animateToPage(next,
+      if (!_heroController.hasClients) return;
+      final next = (_heroBannerPage + 1) % _heroItems.length;
+      _heroController.animateToPage(next,
           duration: const Duration(milliseconds: 600),
           curve: Curves.easeInOutCubic);
     });
@@ -384,101 +497,283 @@ class _HomeContentState extends State<HomeContent>
   @override
   void dispose() {
     _autoScrollTimer?.cancel();
-    _pageController.dispose();
-    _entranceCtrl.dispose();
-    _shimmerCtrl.dispose();
-    _heroVideoController?.dispose(); // ← dispose video
-    ErrorWidget.builder = _oldErrorWidgetBuilder;
+    _heroController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final authService = Provider.of<AuthService>(context);
-    final userName = authService.currentUser?.name ?? 'Traveler';
+    // ── FIX: jangan biarkan exception dari Provider membuat seluruh
+    // HomeContent gagal render (layar abu-abu kosong). Bungkus dengan
+    // try-catch dan fallback ke data lokal jika provider error/null.
+    AuthService? authService;
+    DesaDataProvider? desaProvider;
+    try {
+      authService = Provider.of<AuthService>(context);
+    } catch (_) {
+      authService = null;
+    }
+    try {
+      desaProvider = Provider.of<DesaDataProvider>(context);
+    } catch (_) {
+      desaProvider = null;
+    }
 
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 16),
-            _buildHeader(userName),
-            const SizedBox(height: 18),
-            _buildCategories(),
-            const SizedBox(height: 20),
-            _buildHeroBanner(), // ← sudah pakai video
-            const SizedBox(height: 28),
-            _buildSectionHeader('Popular di Lombok', 'Lihat semua'),
-            const SizedBox(height: 14),
-            _buildPopularCards(),
-            const SizedBox(height: 28),
-            _buildSectionHeader('Rekomendasi untukmu', 'Lihat semua'),
-            const SizedBox(height: 14),
-            _buildRecommendations(),
-            const SizedBox(height: 12),
-            _buildDotIndicators(),
-            const SizedBox(height: 110),
-          ],
+    final userName = authService?.currentUser?.name ?? 'Traveler';
+
+    // Gabungkan data dari provider (jika ada) dengan default lokal, hilangkan duplikat
+    final List<Map<String, dynamic>> _providerHero =
+        desaProvider?.heroItems ?? [];
+    final List<Map<String, dynamic>> combined = [
+      ..._providerHero,
+      ..._heroItems
+    ];
+    final List<Map<String, dynamic>> heroItems = [];
+    final seenNames = <String>{};
+    for (final item in combined) {
+      final name = (item['name'] ?? '').toString();
+      if (name.isEmpty) continue;
+      if (seenNames.add(name)) heroItems.add(item);
+      if (heroItems.length >= 5) break; // tampilkan maksimal 5
+    }
+
+    // Gabungkan data provider (jika ada) dengan daftar lokal `_popularItems`.
+    // Ini memastikan item lokal yang baru ditambahkan muncul meskipun provider
+    // mengembalikan daftar `desas`.
+    final List<Map<String, dynamic>> providerDesas = desaProvider?.desas ?? [];
+    final List<Map<String, dynamic>> combinedPopular = [];
+    final seenIds = <String>{};
+    for (final d in [...providerDesas, ..._popularItems]) {
+      final id = (d['id'] ?? d['name'] ?? '').toString();
+      if (id.isEmpty) continue;
+      if (seenIds.add(id)) combinedPopular.add(d);
+    }
+
+    // Terapkan pencarian teks terhadap nama atau lokasi
+    final String q = _searchQuery.trim().toLowerCase();
+    final List<Map<String, dynamic>> searchFiltered = q.isEmpty
+        ? combinedPopular
+        : combinedPopular.where((d) {
+            final name = (d['name'] ?? '').toString().toLowerCase();
+            final loc = (d['location'] ?? '').toString().toLowerCase();
+            return name.contains(q) || loc.contains(q);
+          }).toList();
+
+    final List<Map<String, dynamic>> filteredPopular =
+        _selectedCategory == 'Semua'
+            ? searchFiltered
+            : searchFiltered
+                .where((d) => d['category'] == _selectedCategory)
+                .toList();
+
+    final List<Map<String, dynamic>> recommendations =
+        searchFiltered.take(5).toList();
+
+    final List<Map<String, dynamic>> promos = desaProvider?.promos ?? [];
+
+    return Container(
+      color: _surfaceContainerLowest,
+      child: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildAppBar(authService, userName),
+              const SizedBox(height: 16),
+              _buildSearchBar(),
+              const SizedBox(height: 16),
+              _buildCategories(),
+              const SizedBox(height: 20),
+              if (heroItems.isNotEmpty) ...[
+                _buildHeroCarousel(heroItems),
+                const SizedBox(height: 8),
+                _buildDotIndicators(heroItems.length),
+                const SizedBox(height: 28),
+              ],
+              _buildSectionHeader('Wisata Terpopuler', 'Lihat semua'),
+              const SizedBox(height: 14),
+              _buildPopularCards(filteredPopular),
+              const SizedBox(height: 28),
+              _buildSectionHeader('Rekomendasi untukmu', 'Lihat semua'),
+              const SizedBox(height: 14),
+              _buildRecommendations(recommendations),
+              const SizedBox(height: 100),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader(String userName) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+  // ── APP BAR ────────────────────────────────────────────────
+  Widget _buildAppBar(AuthService? authService, String userName) {
+    final photoUrl = authService?.currentUser?.photoUrl;
+
+    Widget avatarChild;
+    if (photoUrl != null && photoUrl.isNotEmpty) {
+      if (photoUrl.startsWith('http')) {
+        avatarChild = Image.network(
+          photoUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) =>
+              const Icon(Icons.person, color: _onSurfaceVariant, size: 26),
+        );
+      } else if (kIsWeb) {
+        avatarChild =
+            const Icon(Icons.person, color: _onSurfaceVariant, size: 26);
+      } else {
+        avatarChild = Image.file(
+          fileFromPath(photoUrl),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) =>
+              const Icon(Icons.person, color: _onSurfaceVariant, size: 26),
+        );
+      }
+    } else {
+      avatarChild = Image.asset(
+        'assets/images/avatar.jpg',
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) =>
+            const Icon(Icons.person, color: _onSurfaceVariant, size: 26),
+      );
+    }
+
+    return Container(
+      color: _surfaceContainerLowest,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: Row(
         children: [
-          _GoldRingAvatar(),
+          // Gradient ring avatar
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFFEAB308),
+                  Color(0xFF22C55E),
+                  Color(0xFF059669)
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            padding: const EdgeInsets.all(2),
+            child: Container(
+              decoration: const BoxDecoration(
+                  shape: BoxShape.circle, color: _surfaceContainerLowest),
+              child: ClipOval(child: avatarChild),
+            ),
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Selamat datang,',
-                    style: GoogleFonts.poppins(fontSize: 12, color: _textDim)),
+                Text(
+                  'Selamat datang,',
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12, color: _onSurfaceVariant),
+                ),
                 RichText(
                   text: TextSpan(children: [
                     TextSpan(
-                        text: 'Gabung ',
-                        style: GoogleFonts.poppins(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: _emeraldDeep)),
+                      text: 'Gabung ',
+                      style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: _onSurface),
+                    ),
                     TextSpan(
                       text: 'ARUNIKA',
-                      style: GoogleFonts.poppins(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        foreground: Paint()
-                          ..shader = const LinearGradient(
-                            colors: [_emerald, _emeraldBright],
-                          ).createShader(const Rect.fromLTWH(0, 0, 130, 30)),
-                      ),
+                      style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: _primary),
                     ),
                   ]),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Jelajahi keindahan Lombok ✦',
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    color: _textDim,
-                    letterSpacing: 0.3,
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      'Jelajahi keindahan Lombok',
+                      style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10, color: _outline),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(Icons.north_east_rounded,
+                        size: 12, color: _outline),
+                  ],
                 ),
               ],
             ),
           ),
-          _AnimatedBell(),
+          // Bell button
+          Consumer<NotificationService>(
+            builder: (context, notifService, child) {
+              return GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const NotificationsScreen(),
+                  ),
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: _surfaceContainer,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(Icons.notifications_none_rounded,
+                          color: _onSurfaceVariant, size: 20),
+                    ),
+                    if (notifService.unreadCount > 0)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: _gold,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                  color: _gold.withOpacity(0.6), blurRadius: 6)
+                            ],
+                          ),
+                          child: Center(
+                            child: Text(
+                              notifService.unreadCount > 9
+                                  ? '9+'
+                                  : notifService.unreadCount.toString(),
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 8,
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
   }
 
+  // ── SEARCH BAR ─────────────────────────────────────────────
   Widget _buildSearchBar() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -486,33 +781,36 @@ class _HomeContentState extends State<HomeContent>
         children: [
           Expanded(
             child: Container(
-              height: 54,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              height: 48,
               decoration: BoxDecoration(
-                color: _card,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _cardBorder, width: 1),
+                color: _surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _outlineVariant.withOpacity(0.4)),
                 boxShadow: [
                   BoxShadow(
-                      color: _bgDeep.withValues(alpha: 0.3),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8))
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3))
                 ],
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.search_rounded, color: _textDim, size: 22),
+                  const SizedBox(width: 14),
+                  const Icon(Icons.search_rounded, color: _outline, size: 18),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
-                      style: GoogleFonts.poppins(
-                          fontSize: 13, color: _textPrimary),
+                      onChanged: (v) => setState(() => _searchQuery = v),
+                      style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14, color: _onSurface),
                       decoration: InputDecoration(
-                        hintText: 'Cari destinasi wisata di Lombok...',
-                        hintStyle:
-                            GoogleFonts.poppins(fontSize: 13, color: _textDim),
+                        hintText: 'Cari destinasi wisata...',
+                        hintStyle: GoogleFonts.plusJakartaSans(
+                            fontSize: 14, color: _outlineVariant),
                         border: InputBorder.none,
                         isDense: true,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 12),
                       ),
                     ),
                   ),
@@ -520,257 +818,219 @@ class _HomeContentState extends State<HomeContent>
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [_gold, _goldDeep]),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                    color: _gold.withValues(alpha: 0.40),
-                    blurRadius: 16,
-                    offset: const Offset(0, 8))
-              ],
-            ),
-            child:
-                const Icon(Icons.tune_rounded, color: Colors.white, size: 22),
-          ),
+          // filter button removed per request
         ],
       ),
     );
   }
 
+  // ── CATEGORIES ─────────────────────────────────────────────
   Widget _buildCategories() {
-    return Padding(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: _card,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: _cardBorder, width: 1),
-          boxShadow: [
-            BoxShadow(
-                color: _bgDeep.withValues(alpha: 0.3),
-                blurRadius: 16,
-                offset: const Offset(0, 8))
-          ],
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: _categories
-                .map((cat) => Padding(
-                      padding: const EdgeInsets.only(right: 14),
-                      child: _buildCategoryItem(cat['icon'] as IconData,
-                          cat['label'] as String, cat['value'] as String),
-                    ))
-                .toList(),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryItem(IconData icon, String label, String value) {
-    final isSelected = _selectedCategory == value;
-    return GestureDetector(
-      onTap: () {
-        try {
-          setState(() => _selectedCategory = value);
-        } catch (e, st) {
-          debugPrint('Category tap error: $e\n$st');
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Terjadi kesalahan saat memilih kategori')));
-        }
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              gradient: isSelected
-                  ? const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [_emerald, _emeraldBright])
-                  : null,
-              color: isSelected ? null : _bgLight,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                          color: _emerald.withValues(alpha: 0.35),
-                          blurRadius: 14,
-                          offset: const Offset(0, 6))
-                    ]
-                  : [],
-            ),
-            child: Icon(icon, size: 22, color: isSelected ? _bgDeep : _textDim),
-          ),
-          const SizedBox(height: 6),
-          Text(label,
-              style: GoogleFonts.poppins(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? _emerald : _textDim)),
-        ],
-      ),
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  // HERO BANNER — VIDEO AUTOPLAY + FALLBACK GAMBAR
-  // ═══════════════════════════════════════════════════════════════
-  Future<void> _initHeroVideo() async {
-    const assetPath = 'assets/images/Wisata Lombok.mp4';
-    debugPrint(
-        '🎬 [Hero Video] Starting initialization with asset: $assetPath');
-
-    VideoPlayerController? controller;
-
-    try {
-      debugPrint('🎬 [Hero Video] Creating asset controller...');
-      controller = VideoPlayerController.asset(assetPath);
-
-      debugPrint(
-          '🎬 [Hero Video] Initializing asset controller (10s timeout)...');
-      await controller.initialize().timeout(const Duration(seconds: 10));
-
-      debugPrint(
-          '🎬 [Hero Video] Asset controller initialized: ${controller.value.isInitialized}');
-      if (!controller.value.isInitialized) {
-        throw Exception('Controller not initialized after await');
-      }
-
-      debugPrint('🎬 [Hero Video] Setting looping and volume...');
-      await controller.setLooping(true);
-      await controller.setVolume(0);
-
-      if (!mounted) {
-        debugPrint('🎬 [Hero Video] Widget not mounted, disposing');
-        await controller.dispose();
-        return;
-      }
-
-      debugPrint('🎬 [Hero Video] Setting state and playing...');
-      setState(() => _heroVideoController = controller);
-      await controller.play();
-      debugPrint('🎬 [Hero Video] ✅ Asset playback started successfully!');
-    } catch (e, st) {
-      debugPrint('❌ [Hero Video] Asset init failed: $e');
-      debugPrint('❌ [Hero Video] Stack trace: $st');
-      await controller?.dispose();
-
-      debugPrint('🎬 [Hero Video] Attempting file fallback...');
-      await _initHeroVideoFallback(assetPath);
-    }
-  }
-
-  Future<void> _initHeroVideoFallback(String assetPath) async {
-    try {
-      debugPrint(
-          '🎬 [Hero Video Fallback] Loading asset bytes from: $assetPath');
-      final data =
-          await rootBundle.load(assetPath).timeout(const Duration(seconds: 10));
-      final bytes = data.buffer.asUint8List();
-      debugPrint('🎬 [Hero Video Fallback] Loaded ${bytes.length} bytes');
-
-      final tmpDir = Directory.systemTemp;
-      final tmpFile = File('${tmpDir.path}/desa_hero.mp4');
-
-      debugPrint(
-          '🎬 [Hero Video Fallback] Writing to temp file: ${tmpFile.path}');
-      await tmpFile.writeAsBytes(bytes, flush: true);
-      debugPrint('🎬 [Hero Video Fallback] Temp file created');
-
-      debugPrint('🎬 [Hero Video Fallback] Creating file controller...');
-      final controller = VideoPlayerController.file(tmpFile);
-
-      debugPrint(
-          '🎬 [Hero Video Fallback] Initializing file controller (15s timeout)...');
-      await controller.initialize().timeout(const Duration(seconds: 15));
-      debugPrint(
-          '🎬 [Hero Video Fallback] File controller initialized: ${controller.value.isInitialized}');
-
-      await controller.setLooping(true);
-      await controller.setVolume(0);
-
-      if (!mounted) {
-        debugPrint('🎬 [Hero Video Fallback] Widget not mounted, disposing');
-        await controller.dispose();
-        return;
-      }
-
-      debugPrint('🎬 [Hero Video Fallback] Setting state and playing...');
-      setState(() => _heroVideoController = controller);
-      await controller.play();
-      debugPrint(
-          '🎬 [Hero Video Fallback] ✅ File playback started successfully!');
-    } catch (e, st) {
-      debugPrint('❌ [Hero Video Fallback] File init failed: $e');
-      debugPrint('❌ [Hero Video Fallback] Stack trace: $st');
-    }
-  }
-
-  Widget _buildHeroBanner() {
-    final ctrl = _heroVideoController;
-    final videoReady =
-        ctrl != null && ctrl.value.isInitialized && !ctrl.value.hasError;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25),
-      child: Container(
-        height: 200,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: _bgDeep.withValues(alpha: 0.50),
-              blurRadius: 24,
-              offset: const Offset(0, 14),
-            )
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: videoReady
-              ? FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox(
-                    width: ctrl.value.size.width,
-                    height: ctrl.value.size.height,
-                    child: VideoPlayer(ctrl),
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: _categories.map((cat) {
+          final isSelected = _selectedCategory == cat['label'];
+          return GestureDetector(
+            onTap: () =>
+                setState(() => _selectedCategory = cat['label'] as String),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? _primary : _surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(
+                  color: isSelected ? _primary : _outlineVariant,
+                  width: 1,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                            color: _primary.withOpacity(0.25),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4))
+                      ]
+                    : [],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    cat['icon'] as IconData,
+                    size: 16,
+                    color: isSelected ? _onPrimary : _onSurfaceVariant,
                   ),
-                )
-              : Image.asset(
-                  'assets/images/Pantai/Pantai Kuta Mandalika.jpg',
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: _bgLight,
-                    child: const Center(
-                      child: Icon(
-                        Icons.play_circle_outline,
-                        color: Colors.white38,
-                        size: 48,
-                      ),
+                  const SizedBox(width: 6),
+                  Text(
+                    cat['label'] as String,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isSelected ? _onPrimary : _onSurfaceVariant,
                     ),
                   ),
-                ),
-        ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
 
+  // ── HERO CAROUSEL ──────────────────────────────────────────
+  Widget _buildHeroCarousel(List<Map<String, dynamic>> heroItems) {
+    return SizedBox(
+      height: 170,
+      child: PageView.builder(
+        controller: _heroController,
+        itemCount: heroItems.length,
+        onPageChanged: (i) => setState(() => _heroBannerPage = i),
+        itemBuilder: (context, index) {
+          final item = heroItems[index];
+          final name = item['name']?.toString() ?? '';
+          final location = item['location']?.toString() ?? '';
+          final badge = item['badge']?.toString() ?? '';
+          final image = item['image']?.toString() ?? '';
+          final ratingStr = item['rating']?.toString() ?? '-';
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: GestureDetector(
+              onTap: () => Navigator.push(
+                  context,
+                  _fadeRoute(DesaDetailScreen(
+                    desaId: '${index + 1}',
+                    desaData: {
+                      'nama': name,
+                      'lokasi': location,
+                      'harga_tiket': _clampPrice(item['price']),
+                      'rating': item['rating'],
+                      'image_url': image,
+                      'deskripsi': 'Nikmati pemandangan indah di $name.',
+                      'jam_buka': '08:00 - 18:00',
+                    },
+                  ))),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _destinationImage(
+                      image,
+                      fallback: Container(color: _surfaceContainerHigh),
+                    ),
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withOpacity(0.65)
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                                child: Text(badge,
+                                    style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white)),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.92),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.star_rounded,
+                                        size: 13, color: Color(0xFFEAB308)),
+                                    const SizedBox(width: 3),
+                                    Text(ratingStr,
+                                        style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: _onSurface)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Text(name,
+                              style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  height: 1.2)),
+                          const SizedBox(height: 5),
+                          Row(
+                            children: [
+                              const Icon(Icons.location_on_rounded,
+                                  size: 13, color: Colors.white70),
+                              const SizedBox(width: 3),
+                              Text(location,
+                                  style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12, color: Colors.white70)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildDotIndicators(int itemCount) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(itemCount, (i) {
+        final isActive = i == _heroBannerPage;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          width: isActive ? 24 : 8,
+          height: 6,
+          decoration: BoxDecoration(
+            color: isActive ? _primary : _outlineVariant,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        );
+      }),
+    );
+  }
+
+  // ── SECTION HEADER ─────────────────────────────────────────
   Widget _buildSectionHeader(String title, String action) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -778,631 +1038,337 @@ class _HomeContentState extends State<HomeContent>
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(title,
-              style: GoogleFonts.poppins(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: _textPrimary)),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-                color: _emerald.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _cardBorder, width: 1)),
-            child: Text('$action  ›',
-                style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: _emerald)),
+              style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: _onSurface)),
+          Row(
+            children: [
+              Text(action,
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _primary)),
+              const Icon(Icons.chevron_right_rounded,
+                  color: _primary, size: 18),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildPopularCards() {
-    return SizedBox(
-      height: 185,
-      child: ListView.builder(
-        padding: const EdgeInsets.only(left: 16, top: 6, bottom: 6),
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: _popularFiltered.length,
-        itemBuilder: (context, index) {
-          final item = _popularFiltered[index];
-          return TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: Duration(milliseconds: 400 + index * 80),
-            curve: Curves.easeOutBack,
-            builder: (_, value, child) => Transform.scale(
-              scale: value,
-              child: Opacity(opacity: value.clamp(0, 1), child: child),
-            ),
-            child: _LuxuryPopularCard(
-              item: item,
-              onTap: () {
-                try {
-                  Navigator.push(
-                    context,
-                    _pageRoute(DesaDetailScreen(
-                      desaId: item['id'].toString(),
-                      desaData: {
-                        'nama': item['name'],
-                        'lokasi': item['location'],
-                        'harga_tiket': item['price'],
-                        'rating': item['rating'],
-                        'image_url': item['image'],
-                        'deskripsi': 'Nikmati pemandangan di ${item['name']}.',
-                        'jam_buka': '08:00 - 18:00',
-                      },
-                    )),
-                  );
-                } catch (e, st) {
-                  debugPrint('Navigator push error: $e\n$st');
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Gagal membuka detail')));
-                }
-              },
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildRecommendations() {
-    return SizedBox(
-      height: 210,
-      child: PageView.builder(
-        controller: _pageController,
-        itemCount: _recommendations.length,
-        onPageChanged: (i) => setState(() => _bannerPage = i),
-        itemBuilder: (context, index) {
-          final rec = _recommendations[index];
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: _LuxuryRecCard(item: rec),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildDotIndicators() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(_recommendations.length, (i) {
-        final isActive = i == _bannerPage;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 350),
-          curve: Curves.easeOutBack,
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          width: isActive ? 28 : 8,
-          height: 8,
-          decoration: BoxDecoration(
-            gradient: isActive
-                ? const LinearGradient(colors: [_emerald, _gold])
-                : null,
-            color: isActive ? null : _bgLight,
-            borderRadius: BorderRadius.circular(4),
-          ),
-        );
-      }),
-    );
-  }
-
-  PageRoute _pageRoute(Widget page) => PageRouteBuilder(
-        pageBuilder: (_, __, ___) => page,
-        transitionsBuilder: (_, anim, __, child) => FadeTransition(
-          opacity: anim,
-          child: SlideTransition(
-            position: Tween<Offset>(
-                    begin: const Offset(0.05, 0), end: Offset.zero)
-                .animate(CurvedAnimation(parent: anim, curve: Curves.easeOut)),
-            child: child,
-          ),
+  // ── POPULAR CARDS ──────────────────────────────────────────
+  Widget _buildPopularCards(List<Map<String, dynamic>> popularItems) {
+    if (popularItems.isEmpty) {
+      return SizedBox(
+        height: 100,
+        child: Center(
+          child: Text('Belum ada destinasi',
+              style:
+                  GoogleFonts.plusJakartaSans(fontSize: 13, color: _outline)),
         ),
       );
-}
-
-// ─── GOLD RING AVATAR ──────────────────────────────────────────
-class _GoldRingAvatar extends StatefulWidget {
-  @override
-  State<_GoldRingAvatar> createState() => _GoldRingAvatarState();
-}
-
-class _GoldRingAvatarState extends State<_GoldRingAvatar>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl =
-        AnimationController(vsync: this, duration: const Duration(seconds: 4))
-          ..repeat();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (_, child) => Container(
-        width: 58,
-        height: 58,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: SweepGradient(
-            startAngle: 0,
-            endAngle: math.pi * 2,
-            transform: GradientRotation(_ctrl.value * math.pi * 2),
-            colors: const [_gold, _emerald, _gold],
-          ),
-        ),
-        padding: const EdgeInsets.all(2.5),
-        child: child,
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: _bgDeep, width: 2)),
-        child: ClipOval(
-          child: Image.asset(
-            'assets/images/avatar.jpg',
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
-              color: _bgLight,
-              child: const Icon(Icons.person, color: Colors.white, size: 26),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── ANIMATED BELL ─────────────────────────────────────────────
-class _AnimatedBell extends StatefulWidget {
-  @override
-  State<_AnimatedBell> createState() => _AnimatedBellState();
-}
-
-class _AnimatedBellState extends State<_AnimatedBell>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _shakeAnim;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 500));
-    _shakeAnim = TweenSequence([
-      TweenSequenceItem(tween: Tween(begin: 0.0, end: 0.15), weight: 25),
-      TweenSequenceItem(tween: Tween(begin: 0.15, end: -0.15), weight: 50),
-      TweenSequenceItem(tween: Tween(begin: -0.15, end: 0.0), weight: 25),
-    ]).animate(_ctrl);
-    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (mounted) _ctrl.forward(from: 0);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: _card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _cardBorder, width: 1),
-            boxShadow: [
-              BoxShadow(
-                  color: _bgDeep.withValues(alpha: 0.3),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6))
-            ],
-          ),
-          child: AnimatedBuilder(
-            animation: _shakeAnim,
-            builder: (_, child) =>
-                Transform.rotate(angle: _shakeAnim.value, child: child),
-            child: const Icon(Icons.notifications_none_rounded,
-                color: _textMuted, size: 22),
-          ),
-        ),
-        Positioned(
-          right: 8,
-          top: 8,
-          child: Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: _gold,
-              shape: BoxShape.circle,
-              border: Border.all(color: _card, width: 2),
-              boxShadow: [
-                BoxShadow(color: _gold.withValues(alpha: 0.5), blurRadius: 6)
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─── LUXURY POPULAR CARD ───────────────────────────────────────
-class _LuxuryPopularCard extends StatefulWidget {
-  final Map<String, dynamic> item;
-  final VoidCallback onTap;
-  const _LuxuryPopularCard({required this.item, required this.onTap});
-
-  @override
-  State<_LuxuryPopularCard> createState() => _LuxuryPopularCardState();
-}
-
-class _LuxuryPopularCardState extends State<_LuxuryPopularCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _pressCtrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _pressCtrl = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 120),
-        lowerBound: 0.93,
-        upperBound: 1.0)
-      ..value = 1.0;
-  }
-
-  @override
-  void dispose() {
-    _pressCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => _pressCtrl.reverse(),
-      onTapUp: (_) {
-        _pressCtrl.forward();
-        try {
-          widget.onTap();
-        } catch (e, st) {
-          debugPrint('Popular card onTap error: $e\n$st');
-          ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Gagal membuka detail destinasi')));
-        }
-      },
-      onTapCancel: () => _pressCtrl.forward(),
-      child: ScaleTransition(
-        scale: _pressCtrl,
-        child: Container(
-          width: 125,
-          margin: const EdgeInsets.only(right: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                  color: _bgDeep.withValues(alpha: 0.40),
-                  blurRadius: 18,
-                  offset: const Offset(6, 10))
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Image.asset(
-                    widget.item['image'] as String,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: _card,
-                      child: const Center(
-                          child:
-                              Icon(Icons.broken_image, color: Colors.white24)),
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          _bgDeep.withValues(alpha: 0.88)
-                        ],
-                        stops: const [0.4, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 10,
-                  left: 10,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                    decoration: BoxDecoration(
-                      gradient:
-                          const LinearGradient(colors: [_gold, _goldDeep]),
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: [
-                        BoxShadow(
-                            color: _gold.withValues(alpha: 0.4), blurRadius: 8)
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.star_rounded,
-                            size: 10, color: Colors.white),
-                        const SizedBox(width: 3),
-                        Text(widget.item['rating'].toString(),
-                            style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white)),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 10,
-                  right: 10,
-                  bottom: 10,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(widget.item['name'] as String,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white)),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on, size: 10, color: _gold),
-                          const SizedBox(width: 2),
-                          Expanded(
-                            child: Text(widget.item['location'] as String,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
-                                    fontSize: 9, color: _textDim)),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── LUXURY RECOMMENDATION CARD ────────────────────────────────
-class _LuxuryRecCard extends StatelessWidget {
-  final Map<String, dynamic> item;
-  const _LuxuryRecCard({required this.item});
-
-  Color get _badgeColor {
-    switch (item['badge']) {
-      case 'Trending':
-        return const Color(0xFFFF6B6B);
-      case 'Top Rated':
-        return const Color(0xFF6C63FF);
-      case 'Favorit':
-        return const Color(0xFFFF9F43);
-      default:
-        return _emeraldDeep;
     }
-  }
+    return SizedBox(
+      height: 226,
+      child: ListView.builder(
+        padding: const EdgeInsets.only(left: 20, right: 8),
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: popularItems.length,
+        itemBuilder: (context, index) {
+          final item = popularItems[index];
+          final name = item['name']?.toString() ?? '';
+          final location = item['location']?.toString() ?? '';
+          final image = item['image']?.toString() ?? '';
+          final ratingStr = item['rating']?.toString() ?? '-';
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-              color: _bgDeep.withValues(alpha: 0.40),
-              blurRadius: 24,
-              offset: const Offset(0, 14))
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              item['image'] as String,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                color: _bgLight,
-                child: const Center(
-                  child: Icon(Icons.landscape_rounded,
-                      color: Colors.white38, size: 60),
-                ),
-              ),
-            ),
-            Container(
+          return GestureDetector(
+            onTap: () => Navigator.push(
+                context,
+                _fadeRoute(DesaDetailScreen(
+                  desaId: item['id']?.toString() ?? '',
+                  desaData: {
+                    'nama': name,
+                    'lokasi': location,
+                    'harga_tiket': _clampPrice(item['price']),
+                    'rating': item['rating'],
+                    'image_url': image,
+                    'deskripsi': 'Nikmati pemandangan indah di $name.',
+                    'jam_buka': '08:00 - 18:00',
+                  },
+                ))),
+            child: Container(
+              width: 140,
+              margin: const EdgeInsets.only(right: 10, bottom: 4, top: 2),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [Colors.transparent, _bgDeep.withValues(alpha: 0.96)],
-                  stops: const [0.25, 1.0],
-                ),
+                color: _surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6))
+                ],
               ),
-            ),
-            Positioned(
-              left: 0,
-              top: 30,
-              bottom: 30,
-              child: Container(
-                width: 3,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, _emerald, Colors.transparent],
-                  ),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: _badgeColor,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                                color: _badgeColor.withValues(alpha: 0.4),
-                                blurRadius: 10)
-                          ],
+                  ClipRRect(
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(20)),
+                    child: Stack(
+                      children: [
+                        SizedBox(
+                          height: 138,
+                          width: double.infinity,
+                          child: _destinationImage(image),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text('🔥', style: TextStyle(fontSize: 10)),
-                            const SizedBox(width: 5),
-                            Text(item['badge'] as String,
-                                style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white)),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: _card.withValues(alpha: 0.80),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: _cardBorder, width: 1),
-                        ),
-                        child: const Icon(Icons.favorite,
-                            color: Color(0xFFFF4757), size: 18),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(item['name'] as String,
-                      style: GoogleFonts.poppins(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white)),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on, size: 13, color: _gold),
-                      const SizedBox(width: 4),
-                      Text(item['location'] as String,
-                          style: GoogleFonts.poppins(
-                              fontSize: 11, color: _textDim)),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Mulai dari',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 10, color: _textDim)),
-                          ShaderMask(
-                            shaderCallback: (bounds) =>
-                                const LinearGradient(colors: [_gold, _goldDeep])
-                                    .createShader(bounds),
-                            child: Text(
-                              'Rp${NumberFormat.decimalPattern('id').format(item['price'])}',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white),
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.92),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.star_rounded,
+                                    size: 12, color: Color(0xFFEAB308)),
+                                const SizedBox(width: 3),
+                                Text(ratingStr,
+                                    style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: _onSurface)),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          gradient:
-                              const LinearGradient(colors: [_gold, _goldDeep]),
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                                color: _gold.withValues(alpha: 0.4),
-                                blurRadius: 10)
-                          ],
                         ),
-                        child: Row(
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: _onSurface)),
+                        const SizedBox(height: 5),
+                        Text(_formatPrice(item['price']),
+                            style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _primary)),
+                        const SizedBox(height: 5),
+                        Row(
                           children: [
-                            const Icon(Icons.star_rounded,
-                                size: 13, color: Colors.white),
-                            const SizedBox(width: 4),
-                            Text(item['rating'].toString(),
-                                style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white)),
+                            const Icon(Icons.location_on_rounded,
+                                size: 12, color: _outline),
+                            const SizedBox(width: 2),
+                            Expanded(
+                              child: Text(location,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11, color: _outline)),
+                            ),
                           ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
+
+  // ── RECOMMENDATIONS LIST ───────────────────────────────────
+  Widget _buildRecommendations(List<Map<String, dynamic>> items) {
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Text('Belum ada rekomendasi',
+            style: GoogleFonts.plusJakartaSans(fontSize: 13, color: _outline)),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        children: items.map((item) {
+          final name = item['name']?.toString() ?? '';
+          final location = item['location']?.toString() ?? '';
+          final image = item['image']?.toString() ?? '';
+          final ratingStr = item['rating']?.toString() ?? '-';
+          final price = item['price']?.toString() ?? '';
+          final reviews = item['reviews']?.toString() ?? '';
+
+          return GestureDetector(
+            onTap: () {
+              // determine numeric price and enforce minimum 50k
+              final priceVal = _clampPrice(item['price']);
+              Navigator.push(
+                context,
+                _fadeRoute(DesaDetailScreen(
+                  desaId: name.replaceAll(' ', '_'),
+                  desaData: {
+                    'nama': name,
+                    'lokasi': location,
+                    'harga_tiket': priceVal,
+                    'rating': item['rating'],
+                    'image_url': image,
+                    'deskripsi': 'Nikmati pemandangan indah di $name.',
+                    'jam_buka': '08:00 - 18:00',
+                  },
+                )),
+              );
+            },
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: _surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2))
+                ],
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      width: 70,
+                      height: 70,
+                      child: _destinationImage(
+                        image,
+                        fallback: Container(
+                          color: _surfaceContainerHigh,
+                          child: const Icon(
+                            Icons.landscape_rounded,
+                            color: _outlineVariant,
+                            size: 30,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(name,
+                                  style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: _onSurface)),
+                            ),
+                            const SizedBox(width: 6),
+                            // Format price: support numeric and 'Free' strings
+                            Builder(builder: (context) {
+                              final raw = item['price'];
+                              String display;
+                              Color color = _primary;
+                              if (raw == null) {
+                                display = '';
+                              } else if (raw is String &&
+                                  raw.toLowerCase() == 'free') {
+                                display = 'Free';
+                                color = const Color(0xFF16A34A);
+                              } else {
+                                display = _formatPrice(raw);
+                              }
+                              return Text(display,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: color,
+                                  ));
+                            }),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_rounded,
+                                size: 11, color: _outline),
+                            const SizedBox(width: 2),
+                            Text(location,
+                                style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11, color: _outline)),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: _secondaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.star_rounded,
+                                      size: 12, color: Color(0xFFEAB308)),
+                                  const SizedBox(width: 3),
+                                  Text(ratingStr,
+                                      style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: _onSecondaryContainer)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(reviews,
+                                style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10, color: _onSurfaceVariant)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  PageRoute _fadeRoute(Widget page) => PageRouteBuilder(
+        pageBuilder: (_, __, ___) => page,
+        transitionsBuilder: (_, anim, __, child) =>
+            FadeTransition(opacity: anim, child: child),
+      );
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1415,49 +1381,11 @@ class DiscoverScreen extends StatefulWidget {
 }
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
-  late final ErrorWidgetBuilder _oldErrorWidgetBuilder;
+  String _selectedCategory = 'Semua';
+  String _searchQuery = '';
+  String _sortBy = 'Rating';
 
   final List<Map<String, dynamic>> _all = [
-    {
-      'id': '1',
-      'name': 'Pantai Kuta',
-      'location': 'Lombok Tengah',
-      'price': 35000,
-      'rating': 4.8,
-      'distance': '22 km',
-      'image': 'assets/images/Pantai/Pantai Kuta Mandalika.jpg',
-      'category': 'Pantai'
-    },
-    {
-      'id': '2',
-      'name': 'Pantai Senggigi',
-      'location': 'Lombok Barat',
-      'price': 25000,
-      'rating': 4.7,
-      'distance': '15 km',
-      'image': 'assets/images/Pantai/Pantai Senggigi.jpg',
-      'category': 'Pantai'
-    },
-    {
-      'id': '3',
-      'name': 'Pantai Mawun',
-      'location': 'Lombok Tengah',
-      'price': 30000,
-      'rating': 4.8,
-      'distance': '28 km',
-      'image': 'assets/images/Pantai/Pantai Mawun.jpg',
-      'category': 'Pantai'
-    },
-    {
-      'id': '4',
-      'name': 'Pantai Tanjung Aan',
-      'location': 'Lombok Tengah',
-      'price': 32000,
-      'rating': 4.8,
-      'distance': '24 km',
-      'image': 'assets/images/Pantai/Pantai Tanjung Aan.jpg',
-      'category': 'Pantai'
-    },
     {
       'id': '5',
       'name': 'Gunung Rinjani',
@@ -1467,6 +1395,46 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       'distance': '41 km',
       'image': 'assets/images/Gunung/Gunung Rinjani.jpg',
       'category': 'Gunung'
+    },
+    {
+      'id': '12',
+      'name': 'Gili Air',
+      'location': 'Lombok Utara',
+      'price': 155000,
+      'rating': 4.9,
+      'distance': '28 km',
+      'image': 'assets/images/Gili/Gili Air.jpg',
+      'category': 'Gili'
+    },
+    {
+      'id': '1',
+      'name': 'Pantai Kuta Mandalika',
+      'location': 'Lombok Tengah',
+      'price': 160000,
+      'rating': 4.8,
+      'distance': '22 km',
+      'image': 'assets/images/Pantai/Pantai Kuta Mandalika.jpg',
+      'category': 'Pantai'
+    },
+    {
+      'id': '11',
+      'name': 'Gili Trawangan',
+      'location': 'Lombok Utara',
+      'price': 170000,
+      'rating': 4.8,
+      'distance': '25 km',
+      'image': 'assets/images/Gili/Gili Trawangan 3.jpg',
+      'category': 'Gili'
+    },
+    {
+      'id': '3',
+      'name': 'Pantai Mawun',
+      'location': 'Lombok Tengah',
+      'price': 140000,
+      'rating': 4.8,
+      'distance': '28 km',
+      'image': 'assets/images/Pantai/Pantai Mawun.jpg',
+      'category': 'Pantai'
     },
     {
       'id': '6',
@@ -1479,82 +1447,89 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       'category': 'Gunung'
     },
     {
-      'id': '7',
-      'name': 'Desa Adat Sade',
-      'location': 'Lombok Tengah',
-      'price': 25000,
-      'rating': 4.7,
-      'distance': '19 km',
-      'image': 'assets/images/Wisata Budaya/Desa Adat Sade.jpg',
-      'category': 'Budaya'
-    },
-    {
-      'id': '8',
-      'name': 'Desa Adat Ende',
-      'location': 'Lombok Tengah',
-      'price': 25000,
-      'rating': 4.6,
-      'distance': '21 km',
-      'image': 'assets/images/Wisata Budaya/Desa Adat Ende.jpg',
-      'category': 'Budaya'
-    },
-    {
-      'id': '9',
-      'name': 'Air Terjun Sendang Gile',
-      'location': 'Lombok Utara',
-      'price': 30000,
-      'rating': 4.7,
-      'distance': '35 km',
-      'image': 'assets/images/Air Terjun/Air Terjun Sendang Gile.jpg',
-      'category': 'Air Terjun'
-    },
-    {
       'id': '10',
       'name': 'Air Terjun Tiu Kelep',
       'location': 'Lombok Utara',
-      'price': 30000,
+      'price': 135000,
       'rating': 4.8,
       'distance': '36 km',
       'image': 'assets/images/Air Terjun/Air Terjun Tiu Kelep.jpg',
       'category': 'Air Terjun'
     },
     {
-      'id': '11',
-      'name': 'Gili Trawangan',
-      'location': 'Lombok Utara',
+      'id': '2',
+      'name': 'Pantai Senggigi',
+      'location': 'Lombok Barat',
       'price': 75000,
-      'rating': 4.8,
-      'distance': '25 km',
-      'image': 'assets/images/Gili/Gili Trawangan 3.jpg',
-      'category': 'Gili'
+      'rating': 4.7,
+      'distance': '15 km',
+      'image': 'assets/images/Pantai/Pantai Senggigi.jpg',
+      'category': 'Pantai'
     },
     {
-      'id': '12',
-      'name': 'Gili Air',
+      'id': '7',
+      'name': 'Desa Adat Sade',
+      'location': 'Lombok Tengah',
+      'price': 100000,
+      'rating': 4.7,
+      'distance': '19 km',
+      'image': 'assets/images/Wisata Budaya/Desa Adat Sade.jpg',
+      'category': 'Budaya'
+    },
+    {
+      'id': '9',
+      'name': 'Air Terjun Sendang Gile',
       'location': 'Lombok Utara',
-      'price': 65000,
-      'rating': 4.9,
-      'distance': '28 km',
-      'image': 'assets/images/Gili/Gili Air.jpg',
-      'category': 'Gili'
+      'price': 150000,
+      'rating': 4.7,
+      'distance': '35 km',
+      'image': 'assets/images/Air Terjun/Air Terjun Sendang Gile.jpg',
+      'category': 'Air Terjun'
     },
     {
       'id': '13',
       'name': 'Gili Meno',
       'location': 'Lombok Utara',
-      'price': 60000,
+      'price': 150000,
       'rating': 4.7,
       'distance': '26 km',
       'image': 'assets/images/Gili/Gili Meno.jpg',
       'category': 'Gili'
     },
+    {
+      'id': '4',
+      'name': 'Pantai Tanjung Aan',
+      'location': 'Lombok Tengah',
+      'price': 145000,
+      'rating': 4.8,
+      'distance': '24 km',
+      'image': 'assets/images/Pantai/Pantai Tanjung Aan.jpg',
+      'category': 'Pantai'
+    },
+    {
+      'id': '8',
+      'name': 'Desa Adat Ende',
+      'location': 'Lombok Tengah',
+      'price': 75000,
+      'rating': 4.6,
+      'distance': '21 km',
+      'image': 'assets/images/Wisata Budaya/Desa Adat Ende.jpg',
+      'category': 'Budaya'
+    },
   ];
 
-  String _searchQuery = '';
-  String _sortBy = 'Rating';
+  final _categories = [
+    'Semua',
+    'Gunung',
+    'Pantai',
+    'Gili',
+    'Air Terjun',
+    'Budaya'
+  ];
 
-  List<Map<String, dynamic>> get _filtered {
-    var list = _all.where((item) {
+  List<Map<String, dynamic>> _filtered(List<Map<String, dynamic>> source) {
+    final baseList = source.isEmpty ? _all : source;
+    var list = baseList.where((item) {
       final matchSearch = _searchQuery.isEmpty ||
           item['name']
               .toString()
@@ -1564,62 +1539,46 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               .toString()
               .toLowerCase()
               .contains(_searchQuery.toLowerCase());
-      return matchSearch;
+      final matchCat =
+          _selectedCategory == 'Semua' || item['category'] == _selectedCategory;
+      return matchSearch && matchCat;
     }).toList();
 
     if (_sortBy == 'Rating') {
-      list.sort(
-          (a, b) => (b['rating'] as double).compareTo(a['rating'] as double));
-    } else if (_sortBy == 'Harga') {
-      list.sort((a, b) => (a['price'] as int).compareTo(b['price'] as int));
-    } else if (_sortBy == 'Jarak') {
       list.sort((a, b) {
-        final da =
-            double.tryParse((a['distance'] as String).replaceAll(' km', '')) ??
-                0;
-        final db =
-            double.tryParse((b['distance'] as String).replaceAll(' km', '')) ??
-                0;
+        final ar = a['rating'] is num
+            ? (a['rating'] as num).toDouble()
+            : double.tryParse(a['rating']?.toString() ?? '') ?? 0;
+        final br = b['rating'] is num
+            ? (b['rating'] as num).toDouble()
+            : double.tryParse(b['rating']?.toString() ?? '') ?? 0;
+        return br.compareTo(ar);
+      });
+    } else if (_sortBy == 'Harga') {
+      list.sort((a, b) =>
+          _normalizeDiscoverPrice(a['price']).compareTo(
+            _normalizeDiscoverPrice(b['price']),
+          ));
+    } else {
+      list.sort((a, b) {
+        final da = double.tryParse(
+              (a['distance'] ?? '').toString().replaceAll(' km', ''),
+            ) ??
+            0;
+        final db = double.tryParse(
+              (b['distance'] ?? '').toString().replaceAll(' km', ''),
+            ) ??
+            0;
         return da.compareTo(db);
       });
     }
     return list;
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _oldErrorWidgetBuilder = ErrorWidget.builder;
-    ErrorWidget.builder = (FlutterErrorDetails details) {
-      debugPrint('ErrorWidget captured: ${details.exceptionAsString()}');
-      return Container(
-        color: _card,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(Icons.error_outline, color: Colors.red, size: 40),
-            SizedBox(height: 8),
-            Text('Terjadi kesalahan. Silakan coba lagi.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: _textMuted)),
-          ],
-        ),
-      );
-    };
-  }
-
-  @override
-  void dispose() {
-    ErrorWidget.builder = _oldErrorWidgetBuilder;
-    super.dispose();
-  }
-
   void _showSortSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: _card,
+      backgroundColor: _surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => Padding(
@@ -1630,18 +1589,18 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           children: [
             Center(
               child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: _bgLight, borderRadius: BorderRadius.circular(2)),
-              ),
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                      color: _outlineVariant,
+                      borderRadius: BorderRadius.circular(2))),
             ),
             const SizedBox(height: 20),
             Text('Urutkan berdasarkan',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.plusJakartaSans(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: _textPrimary)),
+                    color: _onSurface)),
             const SizedBox(height: 14),
             ...['Rating', 'Harga', 'Jarak'].map((sort) {
               final active = _sortBy == sort;
@@ -1656,24 +1615,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   decoration: BoxDecoration(
                     color: active
-                        ? _emerald.withValues(alpha: 0.12)
+                        ? _primary.withOpacity(0.08)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                        color: active ? _emerald : _cardBorder,
+                        color: active ? _primary : _outlineVariant,
                         width: active ? 1.5 : 1),
                   ),
                   child: Row(
                     children: [
                       Text(sort,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.plusJakartaSans(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: active ? _emerald : _textMuted)),
+                              color: active ? _primary : _onSurfaceVariant)),
                       const Spacer(),
                       if (active)
                         const Icon(Icons.check_circle_rounded,
-                            color: _emerald, size: 20),
+                            color: _primary, size: 20),
                     ],
                   ),
                 ),
@@ -1687,324 +1646,203 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filtered;
+    final desaProvider = Provider.of<DesaDataProvider>(context);
+    final filtered = _filtered(desaProvider.desas);
 
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Discover',
-                          style: GoogleFonts.poppins(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                              color: _textPrimary,
-                              height: 1.1)),
-                      const SizedBox(height: 2),
-                      Text('Temukan semua wisata di Lombok ✨',
-                          style: GoogleFonts.poppins(
-                              fontSize: 12, color: _textDim)),
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: _showSortSheet,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: _card,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: _cardBorder),
-                      boxShadow: [
-                        BoxShadow(
-                            color: _bgDeep.withValues(alpha: 0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4))
+    return Container(
+      color: _surface,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── HEADER ──────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Explore',
+                            style: GoogleFonts.plusJakartaSans(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: _onSurface,
+                                height: 1.1)),
+                        const SizedBox(height: 2),
+                        Text('Temukan semua wisata di Lombok ✨',
+                            style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12, color: _onSurfaceVariant)),
                       ],
                     ),
-                    child: const Icon(Icons.filter_list_rounded,
-                        color: _emerald, size: 20),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Container(
-              height: 50,
-              decoration: BoxDecoration(
-                color: _card,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _cardBorder),
-                boxShadow: [
-                  BoxShadow(
-                      color: _bgDeep.withValues(alpha: 0.2),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4))
                 ],
               ),
+            ),
+            const SizedBox(height: 12),
+            // ── SEARCH ──────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
-                  const SizedBox(width: 14),
-                  const Icon(Icons.search_rounded, color: _textDim, size: 20),
-                  const SizedBox(width: 10),
                   Expanded(
-                    child: TextField(
-                      onChanged: (v) => setState(() => _searchQuery = v),
-                      style: GoogleFonts.poppins(
-                          fontSize: 13, color: _textPrimary),
-                      decoration: InputDecoration(
-                        hintText: 'Cari wisata di Lombok...',
-                        hintStyle:
-                            GoogleFonts.poppins(fontSize: 13, color: _textDim),
-                        border: InputBorder.none,
-                        isDense: true,
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: _surfaceContainerLowest,
+                        borderRadius: BorderRadius.circular(14),
+                        border:
+                            Border.all(color: _outlineVariant.withOpacity(0.4)),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Semua Destinasi',
-                          style: GoogleFonts.poppins(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: _textPrimary)),
-                      Text(
-                          'Lebih dari ${_all.length} destinasi menunggu untuk kamu jelajahi.',
-                          style: GoogleFonts.poppins(
-                              fontSize: 11, color: _textDim)),
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: _showSortSheet,
-                  child: Row(
-                    children: [
-                      Text('Urutkan',
-                          style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _emerald)),
-                      const SizedBox(width: 3),
-                      const Icon(Icons.keyboard_arrow_down_rounded,
-                          color: _emerald, size: 18),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: filtered.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.search_off_rounded,
-                            size: 48, color: _textDim),
-                        const SizedBox(height: 12),
-                        Text('Destinasi tidak ditemukan',
-                            style: GoogleFonts.poppins(
-                                fontSize: 14, color: _textDim)),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
-                    itemCount: filtered.length,
-                    itemBuilder: (_, i) {
-                      final item = filtered[i];
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: _bgDeep.withValues(alpha: 0.30),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 8)),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
-                            child: _FullWidthDestCard(
-                              item: item,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  PageRouteBuilder(
-                                    pageBuilder: (_, __, ___) =>
-                                        _DestinationDetailPage(item: item),
-                                    transitionsBuilder: (_, anim, __, child) =>
-                                        FadeTransition(
-                                            opacity: anim, child: child),
-                                  ),
-                                );
-                              },
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 12),
+                          const Icon(Icons.search_rounded,
+                              color: _outline, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              onChanged: (v) =>
+                                  setState(() => _searchQuery = v),
+                              style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12, color: _onSurface),
+                              decoration: InputDecoration(
+                                hintText: 'Cari wisata di Lombok...',
+                                hintStyle: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12, color: _outlineVariant),
+                                border: InputBorder.none,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 12, horizontal: 0),
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── FULL-WIDTH DESTINATION CARD ────────────────────────────────
-class _FullWidthDestCard extends StatelessWidget {
-  final Map<String, dynamic> item;
-  final VoidCallback onTap;
-  const _FullWidthDestCard({required this.item, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        height: 220,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              item['image'] as String,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                color: _card,
-                child: const Center(
-                    child: Icon(Icons.broken_image, color: Colors.white24)),
-              ),
-            ),
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, _bgDeep.withValues(alpha: 0.85)],
-                  stops: const [0.35, 1.0],
-                ),
-              ),
-            ),
-            Positioned(
-              top: 16,
-              left: 16,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: _bgDeep.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: _cardBorder, width: 1),
-                ),
-                child: Text(item['category'] as String,
-                    style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: _emerald)),
-              ),
-            ),
-            Positioned(
-              right: 16,
-              bottom: 20,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                    color: _emerald,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                          color: _emerald.withValues(alpha: 0.4),
-                          blurRadius: 10)
-                    ]),
-                child: Icon(Icons.arrow_forward_ios_rounded,
-                    size: 16, color: _bgDeep),
-              ),
-            ),
-            Positioned(
-              left: 16,
-              right: 72,
-              bottom: 18,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(item['name'] as String,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          height: 1.2)),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_rounded,
-                          size: 13, color: _textMuted),
-                      const SizedBox(width: 3),
-                      Expanded(
-                        child: Text(item['location'] as String,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
-                                fontSize: 12, color: _textMuted)),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(Icons.star_rounded, size: 15, color: _gold),
-                      const SizedBox(width: 3),
-                      Text(item['rating'].toString(),
-                          style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white)),
-                      const SizedBox(width: 8),
-                      Container(
-                          width: 4,
-                          height: 4,
-                          decoration: const BoxDecoration(
-                              color: _textDim, shape: BoxShape.circle)),
-                      const SizedBox(width: 8),
-                      Text(item['distance'] as String,
-                          style: GoogleFonts.poppins(
-                              fontSize: 12, color: _textMuted)),
-                    ],
+                    ),
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 18),
+            // ── SECTION TITLE + SORT ─────────────────────────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Semua Destinasi',
+                      style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: _onSurface)),
+                  GestureDetector(
+                    onTap: _showSortSheet,
+                    child: Row(
+                      children: [
+                        Text('Urutkan',
+                            style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _primary)),
+                        const Icon(Icons.keyboard_arrow_down_rounded,
+                            color: _primary, size: 16),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            // ── CATEGORY CHIPS ───────────────────────────────
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: _categories.map((cat) {
+                  final isActive = _selectedCategory == cat;
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedCategory = cat),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.only(right: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: isActive ? _primary : _surfaceContainer,
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: isActive
+                            ? [
+                                BoxShadow(
+                                    color: _primary.withOpacity(0.25),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4))
+                              ]
+                            : [],
+                      ),
+                      child: Text(
+                        cat,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: isActive ? _onPrimary : _onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            // ── DESTINATION LIST ─────────────────────────────
+            Expanded(
+              child: filtered.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.search_off_rounded,
+                              size: 48, color: _outlineVariant),
+                          const SizedBox(height: 12),
+                          Text('Destinasi tidak ditemukan',
+                              style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14, color: _outline)),
+                        ],
+                      ),
+                    )
+                  : ListView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) => _DiscoverCard(
+                        item: filtered[i],
+                        onTap: () => Navigator.push(
+                          context,
+                          PageRouteBuilder(
+                            pageBuilder: (_, __, ___) => DesaDetailScreen(
+                              desaId: filtered[i]['id']?.toString() ?? '',
+                              desaData: {
+                                'nama': filtered[i]['name'],
+                                'lokasi': filtered[i]['location'],
+                                'harga_tiket':
+                                    _clampDiscoverPrice(filtered[i]['price']),
+                                'rating': filtered[i]['rating'],
+                                'image_url': filtered[i]['image'],
+                                'deskripsi':
+                                    'Nikmati pemandangan indah di ${filtered[i]['name']}.',
+                                'jam_buka': '08:00 - 18:00',
+                              },
+                            ),
+                            transitionsBuilder: (_, anim, __, child) =>
+                                FadeTransition(opacity: anim, child: child),
+                          ),
+                        ),
+                      ),
+                    ),
             ),
           ],
         ),
@@ -2013,320 +1851,210 @@ class _FullWidthDestCard extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════
-// DESTINATION DETAIL PAGE
-// ═══════════════════════════════════════════════════════════════
-class _DestinationDetailPage extends StatelessWidget {
+// ─── DISCOVER CARD — Full height with glassmorphism ────────────
+class _DiscoverCard extends StatelessWidget {
   final Map<String, dynamic> item;
-  const _DestinationDetailPage({required this.item});
+  final VoidCallback onTap;
+  const _DiscoverCard({required this.item, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top;
-    final botPad = MediaQuery.of(context).padding.bottom;
-
-    return Scaffold(
-      backgroundColor: _bgDeep,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // ── GAMBAR FULL LAYAR ──────────────────────────────
-          Image.asset(
-            item['image'] as String,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            errorBuilder: (_, __, ___) => Container(
-              color: _bgLight,
-              child: const Center(
-                child: Icon(Icons.landscape_rounded,
-                    color: Colors.white38, size: 100),
-              ),
-            ),
-          ),
-
-          // ── GRADIENT OVERLAY ──────────────────────────────
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.transparent,
-                  Color(0xCC011412),
-                  Color(0xF5021E1C),
-                ],
-                stops: [0.0, 0.35, 0.65, 1.0],
-              ),
-            ),
-          ),
-
-          // ── TOMBOL BACK & MORE — OVERLAY DI ATAS ──────────
-          Positioned(
-            top: topPad + 12,
-            left: 20,
-            right: 20,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                GestureDetector(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: _bgDeep.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _cardBorder, width: 1),
-                    ),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded,
-                        size: 18, color: Colors.white),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 180,
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.12),
+                blurRadius: 16,
+                offset: const Offset(0, 7))
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Background image
+              _destinationImage(
+                item['image']?.toString() ?? '',
+                fallback: Container(
+                  color: _surfaceContainerHigh,
+                  child: const Icon(
+                    Icons.landscape_rounded,
+                    color: _outlineVariant,
+                    size: 80,
                   ),
                 ),
-                Container(
-                  width: 42,
-                  height: 42,
+              ),
+              // Gradient overlay
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withOpacity(0.78)
+                    ],
+                    stops: const [0.4, 1.0],
+                  ),
+                ),
+              ),
+              // Category badge top-left
+              Positioned(
+                top: 20,
+                left: 20,
+                    child: _GlassChip(
+                      label: item['category']?.toString() ?? 'Wisata',
+                    ),
+              ),
+              // Info panel bottom — glassmorphism card
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 12,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: _bgDeep.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _cardBorder, width: 1),
+                    color: Colors.white.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                        color: Colors.white.withOpacity(0.2), width: 1),
                   ),
-                  child: const Icon(Icons.more_vert_rounded,
-                      size: 20, color: Colors.white),
-                ),
-              ],
-            ),
-          ),
-
-          // ── INFO PANEL BAWAH ──────────────────────────────
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(22, 22, 22, 24 + botPad),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    item['name'] as String,
-                    style: GoogleFonts.poppins(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_rounded,
-                          size: 14, color: _gold),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          '${item['location']}${item['distance'] != null ? ' (${item['distance']})' : ''}',
-                          style: GoogleFonts.poppins(
-                              fontSize: 13, color: _textMuted),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.star_rounded, size: 14, color: _gold),
-                      const SizedBox(width: 4),
-                      Text(item['rating'].toString(),
-                          style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white)),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.access_time_rounded,
-                          size: 14, color: _textDim),
-                      const SizedBox(width: 4),
-                      Text(
-                        item.containsKey('jam_buka')
-                            ? item['jam_buka'] as String
-                            : '08:00–18:00',
-                        style:
-                            GoogleFonts.poppins(fontSize: 13, color: _textDim),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 80,
-                        height: 28,
-                        child: Stack(
-                          children: List.generate(3, (i) {
-                            final colors = [
-                              _emerald,
-                              _gold,
-                              const Color(0xFF6C63FF)
-                            ];
-                            return Positioned(
-                              left: i * 20.0,
-                              child: Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  color: colors[i],
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: _bgDeep, width: 2),
-                                ),
-                                child: const Icon(Icons.person,
-                                    size: 14, color: Colors.white),
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text('199+ people adventure',
-                          style: GoogleFonts.poppins(
-                              fontSize: 12, color: _textDim)),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    item.containsKey('deskripsi')
-                        ? item['deskripsi'] as String
-                        : 'Nikmati keindahan alam dan pengalaman tak terlupakan di ${item['name']}. Destinasi ini menawarkan pemandangan memukau yang cocok untuk semua wisatawan.',
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: _textDim,
-                      height: 1.55,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
+                  child: Row(
                     children: [
                       Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => DesaDetailScreen(
-                                  desaId: item['id'].toString(),
-                                  desaData: {
-                                    'nama': item['name'],
-                                    'lokasi': item['location'],
-                                    'harga_tiket': item['price'],
-                                    'rating': item['rating'],
-                                    'image_url': item['image'],
-                                    'deskripsi': item.containsKey('deskripsi')
-                                        ? item['deskripsi']
-                                        : 'Nikmati pemandangan di ${item['name']}.',
-                                    'jam_buka': '08:00 - 18:00',
-                                  },
-                                ),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            height: 54,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                  colors: [_emerald, _emeraldBright]),
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _emerald.withValues(alpha: 0.40),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              item['name']?.toString() ?? 'Wisata Lombok',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                  height: 1.2),
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                const Icon(Icons.location_on_rounded,
+                                    size: 10, color: Colors.white70),
+                                const SizedBox(width: 2),
+                                Expanded(
+                                  child: Text(
+                                      item['location']?.toString() ??
+                                          'Lombok, Indonesia',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 10, color: Colors.white70)),
                                 ),
                               ],
                             ),
-                            child: Center(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.map_rounded,
-                                      color: _bgDeep, size: 18),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'See On The Map',
-                                    style: GoogleFonts.poppins(
-                                      fontWeight: FontWeight.w700,
-                                      color: _bgDeep,
-                                      fontSize: 14,
-                                    ),
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.2),
+                                    borderRadius: BorderRadius.circular(7),
                                   ),
-                                ],
-                              ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.star_rounded,
+                                          size: 12, color: Color(0xFFEAB308)),
+                                      const SizedBox(width: 2),
+                                      Text(item['rating'].toString(),
+                                          style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.white)),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 4,
+                                  height: 4,
+                                  decoration: const BoxDecoration(
+                                      color: Colors.white54,
+                                      shape: BoxShape.circle),
+                                ),
+                                const SizedBox(width: 8),
+                                Text((item['distance'] ?? '-').toString(),
+                                    style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11, color: Colors.white70)),
+                              ],
                             ),
-                          ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _formatDiscoverPrice(item['price']),
+                              style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      GestureDetector(
-                        onTap: () => Navigator.of(context).pop(),
-                        child: Container(
-                          width: 54,
-                          height: 54,
-                          decoration: BoxDecoration(
-                            color: _card.withValues(alpha: 0.80),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: _cardBorder, width: 1.5),
-                          ),
-                          child: const Icon(
-                            Icons.calendar_month_rounded,
-                            color: _emerald,
-                            size: 22,
-                          ),
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: _primaryContainer,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                                color: _primaryContainer.withOpacity(0.4),
+                                blurRadius: 10)
+                          ],
                         ),
+                        child: const Icon(Icons.arrow_forward_rounded,
+                            color: _onPrimary, size: 18),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-// ─── STAT ITEM ────────────────────────────────────────────────
-class _StatItem extends StatelessWidget {
-  final IconData icon;
+// ─── GLASS CHIP ────────────────────────────────────────────────
+class _GlassChip extends StatelessWidget {
   final String label;
-  final String value;
-  const _StatItem(
-      {required this.icon, required this.label, required this.value});
+  const _GlassChip({required this.label});
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 18, color: _emerald),
-        const SizedBox(height: 4),
-        Text(value,
-            style: GoogleFonts.poppins(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: _textPrimary)),
-        Text(label, style: GoogleFonts.poppins(fontSize: 10, color: _textDim)),
-      ],
-    );
-  }
-}
-
-// ─── VERTICAL DIVIDER ────────────────────────────────────────
-class _VerticalDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 1,
-      height: 36,
-      color: _cardBorder,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withOpacity(0.25), width: 1),
+      ),
+      child: Text(label,
+          style: GoogleFonts.plusJakartaSans(
+              fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white)),
     );
   }
 }

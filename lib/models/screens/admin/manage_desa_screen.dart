@@ -1,6 +1,9 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:desa_wisata/utils/colors.dart';
+import 'package:provider/provider.dart';
+import '../../../themes/admin_theme.dart';
+import '../../../widgets/admin/admin_shared_widgets.dart';
+import '../../../services/desa_data_provider.dart';
 
 class ManageDesaScreen extends StatefulWidget {
   const ManageDesaScreen({super.key});
@@ -10,434 +13,588 @@ class ManageDesaScreen extends StatefulWidget {
 }
 
 class _ManageDesaScreenState extends State<ManageDesaScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _namaController = TextEditingController();
-  final _lokasiController = TextEditingController();
-  final _hargaController = TextEditingController();
-  final _deskripsiController = TextEditingController();
-  final _jamBukaController = TextEditingController();
-  final _imageUrlController = TextEditingController();
-  final _fasilitasController = TextEditingController();
-  final List<String> _fasilitas = [];
-
-  final List<Map<String, dynamic>> _desaList = [
-    {
-      'id': 'desa-1',
-      'nama': 'Desa Batu',
-      'lokasi': 'Karangasem',
-      'harga': '50.000',
-      'rating': 4.8,
-    },
-    {
-      'id': 'desa-2',
-      'nama': 'Desa Tamansari',
-      'lokasi': 'Banjar',
-      'harga': '35.000',
-      'rating': 4.5,
-    },
-  ];
-
-  bool _isEditing = false;
-  String? _editingId;
-
-  final _bgDeep = const Color(0xFF021E1C);
-  final _card = const Color(0xFF0B3B35);
-  final _cardBorder = const Color(0x2E5ED39A);
-  final _textDim = const Color(0xFF8FA7A0);
-  final _textMuted = const Color(0xFFC6D2CE);
-  final _gold = const Color(0xFFFFC857);
+  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _wisataNameController = TextEditingController();
+  final TextEditingController _wisataLocationController =
+      TextEditingController();
+  final TextEditingController _wisataCategoryController =
+      TextEditingController();
+  final TextEditingController _wisataPriceController = TextEditingController();
+  final TextEditingController _wisataImageController = TextEditingController();
+  final TextEditingController _wisataDescriptionController =
+      TextEditingController();
+  final TextEditingController _promoTitleController = TextEditingController();
+  final TextEditingController _promoDetailsController = TextEditingController();
 
   @override
   void dispose() {
-    _namaController.dispose();
-    _lokasiController.dispose();
-    _hargaController.dispose();
-    _deskripsiController.dispose();
-    _jamBukaController.dispose();
-    _imageUrlController.dispose();
-    _fasilitasController.dispose();
+    _searchController.dispose();
+    _wisataNameController.dispose();
+    _wisataLocationController.dispose();
+    _wisataCategoryController.dispose();
+    _wisataPriceController.dispose();
+    _wisataImageController.dispose();
+    _wisataDescriptionController.dispose();
+    _promoTitleController.dispose();
+    _promoDetailsController.dispose();
     super.dispose();
-  }
-
-  void _resetForm() {
-    _namaController.clear();
-    _lokasiController.clear();
-    _hargaController.clear();
-    _deskripsiController.clear();
-    _jamBukaController.clear();
-    _imageUrlController.clear();
-    _fasilitasController.clear();
-    _fasilitas.clear();
-    _isEditing = false;
-    _editingId = null;
-    setState(() {});
-  }
-
-  void _editDesa(Map<String, dynamic> data) {
-    _namaController.text = data['nama'] ?? '';
-    _lokasiController.text = data['lokasi'] ?? '';
-    _hargaController.text = data['harga']?.toString() ?? '';
-    _deskripsiController.text = data['deskripsi'] ?? '';
-    _jamBukaController.text = data['jam_buka'] ?? '';
-    _imageUrlController.text = data['imageUrl'] ?? '';
-    _fasilitas
-      ..clear()
-      ..addAll(List<String>.from(data['fasilitas'] ?? []));
-
-    _isEditing = true;
-    _editingId = data['id'] as String?;
-    setState(() {});
-  }
-
-  void _saveDesa() {
-    if (_formKey.currentState?.validate() != true) return;
-
-    final desaData = {
-      'id': _editingId ?? DateTime.now().millisecondsSinceEpoch.toString(),
-      'nama': _namaController.text.trim(),
-      'lokasi': _lokasiController.text.trim(),
-      'harga': _hargaController.text.trim(),
-      'deskripsi': _deskripsiController.text.trim(),
-      'jam_buka': _jamBukaController.text.trim(),
-      'imageUrl': _imageUrlController.text.trim().isNotEmpty
-          ? _imageUrlController.text.trim()
-          : 'https://picsum.photos/400/300',
-      'fasilitas': List<String>.from(_fasilitas),
-      'rating': 4.5,
-    };
-
-    setState(() {
-      if (_isEditing && _editingId != null) {
-        final index = _desaList.indexWhere((desa) => desa['id'] == _editingId);
-        if (index >= 0) {
-          _desaList[index] = desaData;
-        }
-      } else {
-        _desaList.insert(0, desaData);
-      }
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _isEditing
-              ? 'Berhasil memperbarui desa wisata'
-              : 'Berhasil menambahkan desa wisata',
-        ),
-      ),
-    );
-
-    _resetForm();
-  }
-
-  void _deleteDesa(String id) {
-    setState(() {
-      _desaList.removeWhere((desa) => desa['id'] == id);
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Berhasil menghapus desa wisata')),
-    );
-  }
-
-  void _addFasilitas() {
-    if (_fasilitasController.text.trim().isEmpty) return;
-
-    setState(() {
-      _fasilitas.add(_fasilitasController.text.trim());
-      _fasilitasController.clear();
-    });
-  }
-
-  InputDecoration _darkInputDecoration(
-      {required String label, String? prefix}) {
-    return InputDecoration(
-      labelText: label,
-      prefixText: prefix,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: _cardBorder, width: 1),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: _cardBorder, width: 1),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-            color: AppColors.primary.withValues(alpha: 0.85), width: 1.5),
-      ),
-      filled: true,
-      fillColor: _card.withValues(alpha: 0.25),
-      labelStyle: GoogleFonts.poppins(color: _textMuted),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgDeep,
-      appBar: AppBar(
-        title: Text(
-          'Kelola Desa Wisata',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+    final desaData = Provider.of<DesaDataProvider>(context);
+
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              const AdminSearchBar(hint: 'Cari desa...'),
+              const SizedBox(height: 20),
+              _buildActionRow(),
+              const SizedBox(height: 24),
+              _buildSectionHeader(
+                  'Daftar Desa Wisata', 'Tambah Wisata', _showAddWisataSheet),
+              const SizedBox(height: 16),
+              ..._buildDesaList(desaData.desas),
+              const SizedBox(height: 24),
+              _buildPromoSection(desaData.promos),
+              const SizedBox(height: 24),
+            ]),
+          ),
         ),
-        backgroundColor: _bgDeep.withValues(alpha: 0.0),
-        foregroundColor: Colors.white,
-        elevation: 0,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: _card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _cardBorder, width: 1),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 18,
-                  offset: const Offset(0, 10),
+      ],
+    );
+  }
+
+  Widget _buildActionRow() {
+    return Row(
+      children: [
+        Expanded(
+          child: AdminCard(
+            onTap: _showAddWisataSheet,
+            backgroundColor: AdminAppTheme.surfaceContainerHigh,
+            child: Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: AdminAppTheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Icon(Icons.add_business_rounded,
+                      color: AdminAppTheme.onPrimary, size: 24),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Tambah Wisata',
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AdminAppTheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Tambahkan desa atau wisata baru di sini.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          color: AdminAppTheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Kelola Desa Wisata',
-                    style: GoogleFonts.poppins(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _namaController,
-                    decoration: _darkInputDecoration(
-                      label: 'Nama Desa Wisata',
-                    ),
-                    style: GoogleFonts.poppins(color: Colors.white),
-                    validator: (value) =>
-                        value?.isEmpty == true ? 'Nama desa wajib diisi' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _lokasiController,
-                    decoration: _darkInputDecoration(label: 'Lokasi'),
-                    style: GoogleFonts.poppins(color: Colors.white),
-                    validator: (value) =>
-                        value?.isEmpty == true ? 'Lokasi wajib diisi' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _hargaController,
-                    decoration: _darkInputDecoration(
-                      label: 'Harga Tiket',
-                      prefix: 'Rp ',
-                    ),
-                    keyboardType: TextInputType.number,
-                    style: GoogleFonts.poppins(color: Colors.white),
-                    validator: (value) =>
-                        value?.isEmpty == true ? 'Harga wajib diisi' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _deskripsiController,
-                    decoration: _darkInputDecoration(label: 'Deskripsi'),
-                    maxLines: 3,
-                    style: GoogleFonts.poppins(color: Colors.white),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _jamBukaController,
-                    decoration: _darkInputDecoration(label: 'Jam Buka'),
-                    style: GoogleFonts.poppins(color: Colors.white),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _imageUrlController,
-                    decoration: _darkInputDecoration(label: 'Image URL'),
-                    style: GoogleFonts.poppins(color: Colors.white),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _fasilitasController,
-                    decoration: InputDecoration(
-                      labelText: 'Fasilitas',
-                      filled: true,
-                      fillColor: _card.withValues(alpha: 0.25),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: _cardBorder, width: 1),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: _cardBorder, width: 1),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(
-                            color: AppColors.primary.withValues(alpha: 0.85),
-                            width: 1.5),
-                      ),
-                      labelStyle: GoogleFonts.poppins(color: _textMuted),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 14),
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.add_rounded),
-                        color: AppColors.primary,
-                        onPressed: _addFasilitas,
-                      ),
-                    ),
-                    style: GoogleFonts.poppins(color: Colors.white),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    children: _fasilitas
-                        .map(
-                          (item) => Chip(
-                            label: Text(
-                              item,
-                              style: GoogleFonts.poppins(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                            ),
-                            backgroundColor:
-                                AppColors.primary.withValues(alpha: 0.15),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(999),
-                              side: BorderSide(
-                                color:
-                                    AppColors.primary.withValues(alpha: 0.35),
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _saveDesa,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Text(
-                        _isEditing ? 'Perbarui Desa' : 'Tambah Desa',
-                        style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
-          const SizedBox(height: 20),
-          Text(
-            'Daftar Desa Wisata',
-            style: GoogleFonts.poppins(
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ..._desaList.map((desa) {
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _card,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: _cardBorder, width: 1),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    desa['nama'] ?? '',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: AdminCard(
+            onTap: _showManagePromoSheet,
+            backgroundColor: AdminAppTheme.surfaceContainerHigh,
+            child: Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: AdminAppTheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    desa['lokasi'] ?? '',
-                    style: GoogleFonts.poppins(
-                      color: _textDim,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
+                  child: const Icon(Icons.local_offer_rounded,
+                      color: AdminAppTheme.onSecondary, size: 24),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          'Rp ${desa['harga']}',
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
                       Text(
-                        '⭐ ${desa['rating']}',
+                        'Event & Diskon',
                         style: GoogleFonts.poppins(
-                          color: _gold,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AdminAppTheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Kelola penawaran dan promosi di sini.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          color: AdminAppTheme.onSurfaceVariant,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      TextButton.icon(
-                        onPressed: () => _editDesa(desa),
-                        icon: const Icon(Icons.edit_rounded),
-                        label: const Text('Edit'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionHeader(
+      String title, String actionLabel, VoidCallback onAction) {
+    return SectionHeader(
+      title: title,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    );
+  }
+
+  List<Widget> _buildDesaList(List<Map<String, dynamic>> desas) {
+    return desas
+        .map((desa) => AdminCard(
+              onTap: () {},
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      width: 60,
+                      height: 60,
+                      child: _buildWisataImage(desa['image']?.toString() ?? ''),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          desa['name']!,
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AdminAppTheme.onSurface,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton.icon(
-                        onPressed: () => _deleteDesa(desa['id'] as String),
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        label: Text(
-                          'Hapus',
-                          style: TextStyle(color: AppColors.error),
+                        Text(
+                          desa['location']!,
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: AdminAppTheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          '${desa['visitors']} pengunjung',
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: AdminAppTheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  StatusBadge(
+                    label: desa['status']!,
+                    bg: AdminAppTheme.primaryContainer.withAlpha(51),
+                    textColor: AdminAppTheme.primary,
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus wisata',
+                    onPressed: () => _deleteWisata(desa),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: AdminAppTheme.error,
+                    ),
                   ),
                 ],
               ),
-            );
-          }).toList(),
+            ))
+        .toList()
+        .fold<List<Widget>>([], (list, item) {
+      list.add(item);
+      list.add(const SizedBox(height: 12));
+      return list;
+    });
+  }
+
+  Widget _buildWisataImage(String image) {
+    final fallback = Container(
+      color: AdminAppTheme.primaryContainer.withAlpha(51),
+      child: const Icon(
+        Icons.location_city,
+        color: AdminAppTheme.primary,
+        size: 30,
+      ),
+    );
+
+    if (image.isEmpty) return fallback;
+    if (image.startsWith('http')) {
+      return Image.network(
+        image,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    }
+    return Image.asset(
+      image,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => fallback,
+    );
+  }
+
+  Future<void> _deleteWisata(Map<String, dynamic> desa) async {
+    final id = desa['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus wisata?'),
+        content: Text(
+          'Data ${desa['name']} akan hilang dari halaman user juga.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
         ],
       ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    try {
+      await Provider.of<DesaDataProvider>(context, listen: false)
+          .deleteDesa(id);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal menghapus wisata')),
+      );
+    }
+  }
+
+  Widget _buildPromoSection(List<Map<String, dynamic>> promos) {
+    return AdminCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(
+            title: 'Event & Diskon',
+            actionLabel: 'Kelola',
+            onAction: _showManagePromoSheet,
+          ),
+          const SizedBox(height: 16),
+          ...promos.map((promo) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AdminAppTheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        promo['title']!,
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AdminAppTheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        promo['details']!,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          color: AdminAppTheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )),
+        ],
+      ),
+    );
+  }
+
+  void _showAddWisataSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Tambah Wisata Baru',
+                style: GoogleFonts.poppins(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AdminAppTheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _wisataNameController,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Wisata',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _wisataLocationController,
+                decoration: const InputDecoration(
+                  labelText: 'Lokasi',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _wisataCategoryController,
+                decoration: const InputDecoration(
+                  labelText: 'Kategori',
+                  hintText: 'Pantai, Gunung, Budaya, Gili',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _wisataPriceController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Harga Tiket',
+                  hintText: 'Contoh: 25000',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _wisataImageController,
+                decoration: const InputDecoration(
+                  labelText: 'Gambar (asset path atau URL)',
+                  hintText: 'assets/images/... atau https://...',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _wisataDescriptionController,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Deskripsi singkat',
+                ),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () async {
+                  final name = _wisataNameController.text.trim();
+                  final location = _wisataLocationController.text.trim();
+                  if (name.isNotEmpty && location.isNotEmpty) {
+                    final category =
+                        _wisataCategoryController.text.trim().isEmpty
+                            ? 'Lainnya'
+                            : _wisataCategoryController.text.trim();
+                    final price = int.tryParse(_wisataPriceController.text
+                            .replaceAll(RegExp(r'[^0-9]'), '')) ??
+                        0;
+                    final image = _wisataImageController.text.trim().isEmpty
+                        ? 'assets/images/Wisata Budaya/Desa Adat Sade.jpg'
+                        : _wisataImageController.text.trim();
+                    final description =
+                        _wisataDescriptionController.text.trim();
+
+                    try {
+                      await Provider.of<DesaDataProvider>(context,
+                              listen: false)
+                          .addDesa({
+                        'id': DateTime.now().millisecondsSinceEpoch.toString(),
+                        'name': name,
+                        'location': location,
+                        'price': price,
+                        'rating': 4.5,
+                        'image': image,
+                        'category': category,
+                        'description': description.isNotEmpty
+                            ? description
+                            : 'Desa wisata baru dengan pengalaman menarik.',
+                        'badge': 'Baru',
+                        'status': 'Aktif',
+                        'visitors': '0',
+                      });
+                      _wisataNameController.clear();
+                      _wisataLocationController.clear();
+                      _wisataCategoryController.clear();
+                      _wisataPriceController.clear();
+                      _wisataImageController.clear();
+                      _wisataDescriptionController.clear();
+                      if (mounted) Navigator.pop(context);
+                    } catch (_) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Gagal menyimpan wisata')),
+                      );
+                    }
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AdminAppTheme.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Center(child: Text('Simpan Wisata')),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showManagePromoSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Kelola Event & Diskon',
+                style: GoogleFonts.poppins(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AdminAppTheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ...Provider.of<DesaDataProvider>(context, listen: false)
+                  .promos
+                  .map((promo) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: AdminCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                promo['title']!,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AdminAppTheme.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                promo['details']!,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  color: AdminAppTheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _promoTitleController,
+                decoration:
+                    const InputDecoration(labelText: 'Judul Event / Diskon'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _promoDetailsController,
+                decoration: const InputDecoration(labelText: 'Rincian promosi'),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () {
+                  final title = _promoTitleController.text.trim();
+                  final details = _promoDetailsController.text.trim();
+                  if (title.isNotEmpty && details.isNotEmpty) {
+                    Provider.of<DesaDataProvider>(context, listen: false)
+                        .addPromo({
+                      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+                      'title': title,
+                      'details': details
+                    });
+                    _promoTitleController.clear();
+                    _promoDetailsController.clear();
+                    Navigator.pop(context);
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AdminAppTheme.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Center(child: Text('Simpan Promo')),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
